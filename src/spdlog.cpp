@@ -11,12 +11,12 @@
 #include "spdlog/pattern_formatter.h"
 #include "spdlog/sinks/stdout_color_sinks.h"
 
-namespace spdlog {
+SPDLOG_NAMESPACE_BEGIN
 
 #ifndef SPDLOG_DISABLE_GLOBAL_LOGGER
 static std::shared_ptr<logger> s_logger = std::make_shared<logger>("", std::make_shared<sinks::stdout_color_sink_mt>());
 #else
-static std::short_ptr<logger> s_logger = nullptr;
+static std::shared_ptr<logger> s_logger = nullptr;
 #endif
 
 std::shared_ptr<logger> global_logger() { return s_logger; }
@@ -33,7 +33,7 @@ void set_pattern(std::string pattern, pattern_time_type time_type) {
 
 level get_level() { return global_logger()->log_level(); }
 
-bool should_log(level level) { return global_logger()->should_log(level); }
+bool should_log(level log_level) { return global_logger()->should_log(log_level); }
 
 void set_level(level level) { global_logger()->set_level(level); }
 
@@ -43,4 +43,4 @@ void set_error_handler(void (*handler)(const std::string &msg)) { global_logger(
 
 void shutdown() { s_logger.reset(); }
 
-}  // namespace spdlog
+SPDLOG_NAMESPACE_END

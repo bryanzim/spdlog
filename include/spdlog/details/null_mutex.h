@@ -3,11 +3,13 @@
 
 #pragma once
 
+#include <spdlog/namespace.h>
+
 #include <atomic>
 #include <utility>
 
 // null, no cost dummy "mutex" and dummy "atomic" log level
-namespace spdlog {
+SPDLOG_NAMESPACE_BEGIN
 namespace details {
 struct null_mutex {
     void lock() const {}
@@ -16,7 +18,7 @@ struct null_mutex {
 
 template <typename T>
 struct null_atomic {
-    T value;
+    T value{};
 
     null_atomic() = default;
 
@@ -34,4 +36,4 @@ struct null_atomic {
 };
 
 }  // namespace details
-}  // namespace spdlog
+SPDLOG_NAMESPACE_END

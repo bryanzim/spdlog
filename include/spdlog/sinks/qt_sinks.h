@@ -22,7 +22,7 @@
 //
 // qt_sink class
 //
-namespace spdlog {
+SPDLOG_NAMESPACE_BEGIN
 namespace sinks {
 template <typename Mutex>
 class qt_sink : public base_sink<Mutex> {
@@ -84,7 +84,7 @@ public:
         colors_.at(level::info) = format;
         // warn
         format.setForeground(dark_colors ? Qt::darkYellow : Qt::yellow);
-        colors_.at(spdlog::level::warn) = format;
+        colors_.at(level::warn) = format;
         // err
         format.setForeground(Qt::red);
         colors_.at(level::err) = format;
@@ -154,8 +154,10 @@ protected:
             payload = QString::fromUtf8(str.data(), static_cast<int>(str.size()));
             // convert color ranges from byte index to character index.
             if (msg.color_range_start < msg.color_range_end) {
-                color_range_start = QString::fromUtf8(str.data(), msg.color_range_start).size();
-                color_range_end = QString::fromUtf8(str.data(), msg.color_range_end).size();
+                color_range_start =
+                    QString::fromUtf8(str.data(), static_cast<qsizetype>(msg.color_range_start)).size();
+                color_range_end =
+                    QString::fromUtf8(str.data(), static_cast<qsizetype>(msg.color_range_end)).size();
             }
         } else {
             payload = QString::fromLatin1(str.data(), static_cast<int>(str.size()));
@@ -165,7 +167,7 @@ protected:
                              qt_text_edit_,              // text edit to append to
                              std::move(payload),         // text to append
                              default_color_,             // default color
-                             colors_.at(msg.log_level),  // color to apply
+                             colors_.at(static_cast<size_t>(msg.log_level)),  // color to apply
                              color_range_start,          // color range start
                              color_range_end};           // color range end
 
@@ -223,4 +225,4 @@ using qt_color_sink_mt = qt_color_sink<std::mutex>;
 using qt_color_sink_st = qt_color_sink<details::null_mutex>;
 
 }  // namespace sinks
-}  // namespace spdlog
+SPDLOG_NAMESPACE_END

@@ -20,7 +20,7 @@
 #include "details/log_msg.h"
 #include "sinks/sink.h"
 
-namespace spdlog {
+SPDLOG_NAMESPACE_BEGIN
 
 class SPDLOG_API logger {
 public:
@@ -123,7 +123,7 @@ public:
 
     // return true if the given message should be flushed
     [[nodiscard]] bool should_flush(const details::log_msg &msg) const noexcept {
-        return (msg.log_level >= flush_level_.load(std::memory_order_relaxed)) && (msg.log_level != level::off);
+        return (msg.log_level >= flush_level()) && (msg.log_level != level::off);
     }
 
     // set the level of logging
@@ -200,7 +200,6 @@ private:
                 }
             }
         }
-
         if (should_flush(msg)) {
             flush_();
         }
@@ -208,4 +207,4 @@ private:
     void flush_() noexcept;
 };
 
-}  // namespace spdlog
+SPDLOG_NAMESPACE_END

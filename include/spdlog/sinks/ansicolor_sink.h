@@ -10,7 +10,7 @@
 #include "../details/null_mutex.h"
 #include "./base_sink.h"
 
-namespace spdlog {
+SPDLOG_NAMESPACE_BEGIN
 namespace sinks {
 
 /**
@@ -69,8 +69,10 @@ public:
     static constexpr std::string_view red_bold = "\033[31m\033[1m";
     static constexpr std::string_view bold_on_red = "\033[1m\033[41m";
 
-private:
+protected:
     FILE *target_file_;
+
+private:
     bool should_do_colors_;
     std::array<std::string, levels_count> colors_;
 
@@ -100,4 +102,4 @@ using ansicolor_stderr_sink_mt = ansicolor_stderr_sink<std::mutex>;
 using ansicolor_stderr_sink_st = ansicolor_stderr_sink<details::null_mutex>;
 
 }  // namespace sinks
-}  // namespace spdlog
+SPDLOG_NAMESPACE_END
