@@ -42,7 +42,7 @@ see example [CMakeLists.txt](https://github.com/gabime/spdlog/blob/v2.x/example/
 
 spdlog v2.x is a major rewrite with cleaner design and a simpler API. Key changes from v1.x:
 
-* **C++17 required** (v1.x supported C++11). Uses `std::filesystem`, `std::string_view`, etc.
+* **C++17 required**, **C++23 by default** (v1.x supported C++11). Uses `std::filesystem`, `std::string_view`, etc.
 * **Compiled library only** - header-only mode has been removed. All `-inl.h` files are gone.
 * **CMake minimum version raised to 3.23**.
 * **`filename_t` is now `std::filesystem::path`** instead of `std::string`.
@@ -67,7 +67,7 @@ See [CHANGELOG.md](CHANGELOG.md) for migration examples.
 
 ## Features
 * Very fast (see [benchmarks](#benchmarks) below).
-* Compiled library (requires C++17 or later)
+* Compiled library (requires C++17 or later; CMake builds as C++23 unless `CMAKE_CXX_STANDARD` is set)
 * Feature-rich formatting, using the excellent [fmt](https://github.com/fmtlib/fmt) library (bundled **12.1.0** by default; use `SPDLOG_FMT_EXTERNAL=ON` for a system **fmt**, **12.x** recommended).
 * Asynchronous mode (optional)
 * [Custom](https://github.com/gabime/spdlog/wiki/3.-Custom-formatting) formatting.

@@ -4,7 +4,7 @@
 
 ### Breaking Changes
 
-* **C++17 minimum required** - Raised from C++11 in v1.x.
+* **C++17 minimum required** - Raised from C++11 in v1.x. CMake now defaults to C++23.
 * **Header-only mode removed** - spdlog is now a compiled library only. `SPDLOG_HEADER_ONLY` and `SPDLOG_COMPILED_LIB` options are gone. All `-inl.h` files are removed.
 * **CMake minimum version raised to 3.23**.
 * **`filename_t` is now `std::filesystem::path`** instead of `std::string`.

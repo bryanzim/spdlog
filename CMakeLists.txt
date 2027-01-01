@@ -22,9 +22,9 @@ endif ()
 # ---------------------------------------------------------------------------------------
 # Compiler config
 # ---------------------------------------------------------------------------------------
-# C++ standard >=17 is required
+# C++17 is the minimum; C++23 is the default.
 if (NOT DEFINED CMAKE_CXX_STANDARD)
-    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD 23)
 elseif (CMAKE_CXX_STANDARD LESS 17)
     message(FATAL_ERROR "Minimum supported CMAKE_CXX_STANDARD is 17, but it is set to ${CMAKE_CXX_STANDARD}")
 endif ()
