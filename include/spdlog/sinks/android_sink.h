@@ -5,6 +5,11 @@
 
 #ifdef __ANDROID__
 
+    #include "../details/fmt_helper.h"
+    #include "../details/null_mutex.h"
+    #include "../details/os.h"
+    #include "base_sink.h"
+
     #include <android/log.h>
 
     #include <chrono>
@@ -13,17 +18,13 @@
     #include <thread>
     #include <type_traits>
 
-    #include "../details/fmt_helper.h"
-    #include "../details/null_mutex.h"
-    #include "../details/os.h"
-    #include "./base_sink.h"
-
     #if !defined(SPDLOG_ANDROID_RETRIES)
         #define SPDLOG_ANDROID_RETRIES 2
     #endif
 
 SPDLOG_NAMESPACE_BEGIN
-namespace sinks {
+namespace sinks
+{
 
 /*
  * Android sink
@@ -31,42 +32,54 @@ namespace sinks {
  * BufferID)
  */
 template <typename Mutex, int BufferID = log_id::LOG_ID_MAIN>
-class android_sink final : public base_sink<Mutex> {
+class android_sink final : public base_sink<Mutex>
+{
 public:
-    explicit android_sink(std::string tag = "spdlog", bool use_raw_msg = false)
+    explicit android_sink(std::string tag = "spdlog", const bool use_raw_msg = false)
         : tag_(std::move(tag)),
-          use_raw_msg_(use_raw_msg) {}
+          use_raw_msg_(use_raw_msg)
+    {
+    }
 
 protected:
-    void sink_it_(const details::log_msg &msg) override {
-        const android_LogPriority priority = convert_to_android_(msg.log_level);
-        memory_buf_t formatted;
-        if (use_raw_msg_) {
+    void sink_it_(const details::log_msg& msg) override
+    {
+        const android_LogPriority priority{ convert_to_android_(msg.log_level) };
+        memory_buf_t formatted{};
+        if (use_raw_msg_)
+        {
             details::fmt_helper::append_string_view(msg.payload, formatted);
-        } else {
+        }
+        else
+        {
             base_sink<Mutex>::formatter_->format(msg, formatted);
         }
         formatted.push_back('\0');
-        const char *msg_output = formatted.data();
+        const char* msg_output{ formatted.data() };
 
         // See system/core/liblog/logger_write.c for explanation of return value
-        int ret = android_log(priority, tag_.c_str(), msg_output);
-        if (ret == -EPERM) {
+        int ret{ android_log(priority, tag_.c_str(), msg_output) };
+        if (ret == -EPERM)
+        {
             return;  // !__android_log_is_loggable
         }
-        int retry_count = 0;
-        while ((ret == -11 /*EAGAIN*/) && (retry_count < SPDLOG_ANDROID_RETRIES)) {
+        int retry_count{ 0 };
+        while ((ret == -11 /*EAGAIN*/) && (retry_count < SPDLOG_ANDROID_RETRIES))
+        {
             details::os::sleep_for_millis(5);
             ret = android_log(priority, tag_.c_str(), msg_output);
-            retry_count++;
+            ++retry_count;
         }
 
-        if (ret < 0) {
+        if (ret < 0)
+        {
             throw_spdlog_ex("logging to Android failed", ret);
         }
     }
 
-    void flush_() override {}
+    void flush_() override
+    {
+    }
 
 private:
     // There might be liblog versions used, that do not support __android_log_buf_write. So we only
@@ -74,21 +87,25 @@ private:
     // __android_log_buf_write, if user explicitly provides a non-default log buffer. Otherwise,
     // when using the default log buffer, always log via __android_log_write.
     template <int ID = BufferID>
-    typename std::enable_if<ID == static_cast<int>(log_id::LOG_ID_MAIN), int>::type android_log(int prio,
-                                                                                                const char *tag,
-                                                                                                const char *text) {
-        return __android_log_write(prio, tag, text);
+    typename std::enable_if<ID == static_cast<int>(log_id::LOG_ID_MAIN), int>::type android_log(const int prio,
+                                                                                                const char* const tag,
+                                                                                                const char* const text)
+    {
+        return ::__android_log_write(prio, tag, text);
     }
 
     template <int ID = BufferID>
-    typename std::enable_if<ID != static_cast<int>(log_id::LOG_ID_MAIN), int>::type android_log(int prio,
-                                                                                                const char *tag,
-                                                                                                const char *text) {
-        return __android_log_buf_write(ID, prio, tag, text);
+    typename std::enable_if<ID != static_cast<int>(log_id::LOG_ID_MAIN), int>::type android_log(const int prio,
+                                                                                                const char* const tag,
+                                                                                                const char* const text)
+    {
+        return ::__android_log_buf_write(ID, prio, tag, text);
     }
 
-    static android_LogPriority convert_to_android_(level level) {
-        switch (level) {
+    [[nodiscard]] static android_LogPriority convert_to_android_(const level level)
+    {
+        switch (level)
+        {
             case level::trace:
                 return ANDROID_LOG_VERBOSE;
             case level::debug:

@@ -3,30 +3,40 @@
 
 #pragma once
 
+#include "../details/null_mutex.h"
+#include "base_sink.h"
+
+#include <functional>
 #include <mutex>
 #include <string>
-
-#include "../details/null_mutex.h"
-#include "./base_sink.h"
 
 SPDLOG_NAMESPACE_BEGIN
 
 // callbacks type
-typedef std::function<void(const details::log_msg &msg)> custom_log_callback;
+using custom_log_callback = std::function<void(const details::log_msg& msg)>;
 
-namespace sinks {
+namespace sinks
+{
 /*
  * Trivial callback sink, gets a callback function and calls it on each log
  */
 template <typename Mutex>
-class callback_sink final : public base_sink<Mutex> {
+class callback_sink final : public base_sink<Mutex>
+{
 public:
-    explicit callback_sink(const custom_log_callback &callback)
-        : callback_{callback} {}
+    explicit callback_sink(const custom_log_callback& callback)
+        : callback_{ callback }
+    {
+    }
 
 protected:
-    void sink_it_(const details::log_msg &msg) override { callback_(msg); }
-    void flush_() override {}
+    void sink_it_(const details::log_msg& msg) override
+    {
+        callback_(msg);
+    }
+    void flush_() override
+    {
+    }
 
 private:
     custom_log_callback callback_;

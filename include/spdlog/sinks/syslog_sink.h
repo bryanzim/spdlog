@@ -3,68 +3,91 @@
 
 #pragma once
 
-#include <spdlog/details/null_mutex.h>
-#include <spdlog/sinks/base_sink.h>
-#include <syslog.h>
+#include "spdlog/details/null_mutex.h"
+#include "spdlog/sinks/base_sink.h"
+
+#ifdef _WIN32
+#else
+    #include <syslog.h>
+#endif
 
 #include <array>
+#include <cstddef>
+#include <limits>
 #include <mutex>
 #include <string>
 
 SPDLOG_NAMESPACE_BEGIN
-namespace sinks {
+namespace sinks
+{
 /**
  * Sink that write to syslog using the `syscall()` library call.
  */
 template <typename Mutex>
-class syslog_sink final : public base_sink<Mutex> {
+class syslog_sink final : public base_sink<Mutex>
+{
 public:
-    syslog_sink(std::string ident = "", int syslog_option = 0, int syslog_facility = LOG_USER, bool enable_formatting = false)
-        : enable_formatting_{enable_formatting},
-          syslog_levels_{{/* spdlog::level::trace      */ LOG_DEBUG,
-                          /* spdlog::level::debug      */ LOG_DEBUG,
-                          /* spdlog::level::info       */ LOG_INFO,
-                          /* spdlog::level::warn       */ LOG_WARNING,
-                          /* spdlog::level::err        */ LOG_ERR,
-                          /* spdlog::level::critical   */ LOG_CRIT,
-                          /* spdlog::level::off        */ LOG_INFO}},
-          ident_{std::move(ident)} {
+    explicit syslog_sink(std::string ident = "",
+                         const int syslog_option = 0,
+                         const int syslog_facility = LOG_USER,
+                         const bool enable_formatting = false)
+        : enable_formatting_{ enable_formatting },
+          syslog_levels_{ { /* spdlog::level::trace      */ LOG_DEBUG,
+                            /* spdlog::level::debug      */ LOG_DEBUG,
+                            /* spdlog::level::info       */ LOG_INFO,
+                            /* spdlog::level::warn       */ LOG_WARNING,
+                            /* spdlog::level::err        */ LOG_ERR,
+                            /* spdlog::level::critical   */ LOG_CRIT,
+                            /* spdlog::level::off        */ LOG_INFO } },
+          ident_{ std::move(ident) }
+    {
         // set ident to be program name if empty
         ::openlog(ident_.empty() ? nullptr : ident_.c_str(), syslog_option, syslog_facility);
     }
 
-    ~syslog_sink() override { ::closelog(); }
+    ~syslog_sink() override
+    {
+        ::closelog();
+    }
 
-    syslog_sink(const syslog_sink &) = delete;
-    syslog_sink &operator=(const syslog_sink &) = delete;
+    syslog_sink(const syslog_sink&) = delete;
+    syslog_sink& operator=(const syslog_sink&) = delete;
 
 protected:
-    void sink_it_(const details::log_msg &msg) override {
+    void sink_it_(const details::log_msg& msg) override
+    {
         string_view_t payload;
-        memory_buf_t formatted;
-        if (enable_formatting_) {
+        memory_buf_t formatted{};
+        if (enable_formatting_)
+        {
             base_sink<Mutex>::formatter_->format(msg, formatted);
             payload = string_view_t(formatted.data(), formatted.size());
-        } else {
+        }
+        else
+        {
             payload = msg.payload;
         }
 
-        size_t length = payload.size();
+        std::size_t length{ payload.size() };
         // limit to max int
-        if (length > static_cast<size_t>(std::numeric_limits<int>::max())) {
-            length = static_cast<size_t>(std::numeric_limits<int>::max());
+        if (length > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        {
+            length = static_cast<std::size_t>(std::numeric_limits<int>::max());
         }
 
         ::syslog(syslog_prio_from_level(msg), "%.*s", static_cast<int>(length), payload.data());
     }
 
-    void flush_() override {}
-    bool enable_formatting_ = false;
+    void flush_() override
+    {
+    }
+    bool enable_formatting_{ false };
 
     //
     // Simply maps spdlog's log level to syslog priority level.
     //
-    virtual int syslog_prio_from_level(const details::log_msg &msg) const {
+    [[nodiscard]] virtual int syslog_prio_from_level(const details::log_msg& msg) const
+    {
         return syslog_levels_.at(static_cast<levels_array::size_type>(msg.log_level));
     }
 

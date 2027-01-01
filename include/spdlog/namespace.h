@@ -20,7 +20,9 @@
 //   #define SPDLOG_NAMESPACE_BEGIN  namespace spdlog::inline my_copy {
 //   #define SPDLOG_NAMESPACE_END    }
 #ifndef SPDLOG_NAMESPACE_BEGIN
-    #define SPDLOG_NAMESPACE_BEGIN namespace SPDLOG_NAMESPACE {
+    #define SPDLOG_NAMESPACE_BEGIN \
+        namespace SPDLOG_NAMESPACE \
+        {
 #endif
 #ifndef SPDLOG_NAMESPACE_END
     #define SPDLOG_NAMESPACE_END }

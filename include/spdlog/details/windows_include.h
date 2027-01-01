@@ -8,4 +8,9 @@
     #define WIN32_LEAN_AND_MEAN
 #endif
 
-#include <windows.h>
+#ifdef _WIN32
+// clang-format off
+    #include <winsock2.h>
+    #include <Windows.h>
+// clang-format on
+#endif

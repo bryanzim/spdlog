@@ -3,36 +3,38 @@
 
 #pragma once
 
-#include <cstdio>
-#include <mutex>
-
 #include "../details/null_mutex.h"
-#include "./base_sink.h"
-#include "./sink.h"
+#include "base_sink.h"
+#include "sink.h"
 
 #ifdef _WIN32
     #include "../details/windows_include.h"
 #endif
 
+#include <cstdio>
+#include <mutex>
+
 SPDLOG_NAMESPACE_BEGIN
 
-namespace sinks {
+namespace sinks
+{
 
 template <typename Mutex>
-class stdout_sink_base : public base_sink<Mutex> {
+class stdout_sink_base : public base_sink<Mutex>
+{
 public:
-    explicit stdout_sink_base(FILE *file);
+    explicit stdout_sink_base(std::FILE* const file);
     ~stdout_sink_base() override = default;
 
-    stdout_sink_base(const stdout_sink_base &other) = delete;
-    stdout_sink_base(stdout_sink_base &&other) = delete;
+    stdout_sink_base(const stdout_sink_base& other) = delete;
+    stdout_sink_base(stdout_sink_base&& other) = delete;
 
-    stdout_sink_base &operator=(const stdout_sink_base &other) = delete;
-    stdout_sink_base &operator=(stdout_sink_base &&other) = delete;
+    stdout_sink_base& operator=(const stdout_sink_base& other) = delete;
+    stdout_sink_base& operator=(stdout_sink_base&& other) = delete;
 
 private:
-    FILE *file_;
-    void sink_it_(const details::log_msg &msg) override;
+    std::FILE* file_;
+    void sink_it_(const details::log_msg& msg) override;
     void flush_() override;
 #ifdef _WIN32
     HANDLE handle_;
@@ -40,15 +42,17 @@ private:
 };
 
 template <typename Mutex>
-class stdout_sink final : public stdout_sink_base<Mutex> {
+class stdout_sink final : public stdout_sink_base<Mutex>
+{
 public:
-    stdout_sink();
+    explicit stdout_sink();
 };
 
 template <typename Mutex>
-class stderr_sink final : public stdout_sink_base<Mutex> {
+class stderr_sink final : public stdout_sink_base<Mutex>
+{
 public:
-    stderr_sink();
+    explicit stderr_sink();
 };
 
 using stdout_sink_mt = stdout_sink<std::mutex>;

@@ -4,16 +4,26 @@
  */
 #include "includes.h"
 
+#ifdef _WIN32
+    #include "spdlog/details/windows_include.h"
+
+    #include <fileapi.h>
+#endif
+
+#include <array>
+
 using spdlog::details::os::create_dir;
 using spdlog::details::os::path_exists;
 
-bool try_create_dir(const spdlog::filename_t &path, const spdlog::filename_t &normalized_path) {
-    auto rv = create_dir(path);
+bool try_create_dir(const spdlog::filename_t& path, const spdlog::filename_t& normalized_path)
+{
+    auto rv{ create_dir(path) };
     REQUIRE(rv == true);
     return path_exists(normalized_path);
 }
 
-TEST_CASE("create_dir", "[create_dir]") {
+TEST_CASE("create_dir", "[create_dir]")
+{
     prepare_logdir();
 
     REQUIRE(try_create_dir(SPDLOG_FILENAME_T("test_logs/dir1/dir1"), SPDLOG_FILENAME_T("test_logs/dir1/dir1")));
@@ -34,7 +44,8 @@ TEST_CASE("create_dir", "[create_dir]") {
 #endif
 }
 
-TEST_CASE("create_invalid_dir", "[create_dir]") {
+TEST_CASE("create_invalid_dir", "[create_dir]")
+{
     REQUIRE(create_dir(SPDLOG_FILENAME_T("")) == false);
     REQUIRE(create_dir(spdlog::filename_t{}) == false);
 #ifdef __linux__
@@ -42,7 +53,8 @@ TEST_CASE("create_invalid_dir", "[create_dir]") {
 #endif
 }
 
-TEST_CASE("dir_name", "[create_dir]") {
+TEST_CASE("dir_name", "[create_dir]")
+{
     using spdlog::details::os::dir_name;
 #ifdef WIN32
     REQUIRE(dir_name(SPDLOG_FILENAME_T(R"(dir\)")) == SPDLOG_FILENAME_T("dir"));
@@ -79,49 +91,51 @@ TEST_CASE("dir_name", "[create_dir]") {
 
 #ifdef _WIN32
 
-    //
-    // test windows cases when drive letter is given e.g. C:\\some-folder
-    //
-    // clang-format off
-    #include <windows.h>
-    #include <fileapi.h>
-// clang-format on
+//
+// test windows cases when drive letter is given e.g. C:\\some-folder
+//
+std::string get_full_path(const std::string& relative_folder_path)
+{
+    std::array<char, MAX_PATH> full_path{};
 
-std::string get_full_path(const std::string &relative_folder_path) {
-    char full_path[MAX_PATH];
-
-    DWORD result = ::GetFullPathNameA(relative_folder_path.c_str(), MAX_PATH, full_path, nullptr);
+    const DWORD result{ ::GetFullPathNameA(relative_folder_path.c_str(), MAX_PATH, full_path.data(), nullptr) };
     // Return an empty string if failed to get full path
-    return result > 0 && result < MAX_PATH ? std::string(full_path) : std::string();
+    return ((result > 0) && (result < MAX_PATH)) ? std::string(full_path.data()) : std::string();
 }
 
-std::wstring get_full_path(const std::wstring &relative_folder_path) {
-    wchar_t full_path[MAX_PATH];
-    DWORD result = ::GetFullPathNameW(relative_folder_path.c_str(), MAX_PATH, full_path, nullptr);
-    return result > 0 && result < MAX_PATH ? std::wstring(full_path) : std::wstring();
+std::wstring get_full_path(const std::wstring& relative_folder_path)
+{
+    std::array<wchar_t, MAX_PATH> full_path{};
+    const DWORD result{ ::GetFullPathNameW(relative_folder_path.c_str(), MAX_PATH, full_path.data(), nullptr) };
+    return ((result > 0) && (result < MAX_PATH)) ? std::wstring(full_path.data()) : std::wstring();
 }
 
-spdlog::filename_t::value_type find_non_existing_drive() {
-    for (char drive = 'A'; drive <= 'Z'; ++drive) {
-        std::string root_path = std::string(1, drive) + ":\\";
-        UINT drive_type = GetDriveTypeA(root_path.c_str());
-        if (drive_type == DRIVE_NO_ROOT_DIR) {
+spdlog::filename_t::value_type find_non_existing_drive()
+{
+    for (char drive{ 'A' }; drive <= 'Z'; ++drive)
+    {
+        std::string root_path{ std::string(1, drive) + ":\\" };
+        const UINT drive_type{ ::GetDriveTypeA(root_path.c_str()) };
+        if (drive_type == DRIVE_NO_ROOT_DIR)
+        {
             return static_cast<spdlog::filename_t::value_type>(drive);
         }
     }
     return '\0';  // No available drive found
 }
 
-TEST_CASE("create_abs_path1", "[create_dir]") {
+TEST_CASE("create_abs_path1", "[create_dir]")
+{
     prepare_logdir();
-    auto abs_path = get_full_path(SPDLOG_FILENAME_T("test_logs\\logdir1"));
+    auto abs_path{ get_full_path(SPDLOG_FILENAME_T("test_logs\\logdir1")) };
     REQUIRE(!abs_path.empty());
     REQUIRE(create_dir(abs_path) == true);
 }
 
-TEST_CASE("create_abs_path2", "[create_dir]") {
+TEST_CASE("create_abs_path2", "[create_dir]")
+{
     prepare_logdir();
-    auto abs_path = get_full_path(SPDLOG_FILENAME_T("test_logs/logdir2"));
+    auto abs_path{ get_full_path(SPDLOG_FILENAME_T("test_logs/logdir2")) };
     REQUIRE(!abs_path.empty());
     REQUIRE(create_dir(abs_path) == true);
 }

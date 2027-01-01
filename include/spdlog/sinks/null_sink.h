@@ -4,16 +4,22 @@
 #pragma once
 
 #include "../details/null_mutex.h"
-#include "./base_sink.h"
+#include "base_sink.h"
 
 SPDLOG_NAMESPACE_BEGIN
-namespace sinks {
+namespace sinks
+{
 
 template <typename Mutex>
-class null_sink final : public base_sink<Mutex> {
+class null_sink final : public base_sink<Mutex>
+{
 protected:
-    void sink_it_(const details::log_msg &) override {}
-    void flush_() override {}
+    void sink_it_([[maybe_unused]] const details::log_msg& msg) override
+    {
+    }
+    void flush_() override
+    {
+    }
 };
 
 using null_sink_mt = null_sink<details::null_mutex>;

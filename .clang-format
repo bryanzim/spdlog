@@ -15,5 +15,32 @@ PackConstructorInitializers: Never
 BreakConstructorInitializersBeforeComma: false
 IndentPPDirectives: BeforeHash
 SortIncludes: CaseInsensitive
+BreakBeforeBraces: Allman
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Empty
+InsertBraces: true
+PointerAlignment: Left
+ReferenceAlignment: Left
+QualifierAlignment: Custom
+QualifierOrder: ['inline', 'static', 'friend', 'const', 'constexpr', 'volatile', 'restrict', 'type']
+Cpp11BracedListStyle: false
+SpaceBeforeCpp11BracedList: false
+IncludeBlocks: Regroup
+IncludeIsMainRegex: '([-_](test|unittest))?$'
+IncludeCategories:
+  - Regex:           '^"'
+    Priority:        1
+  - Regex:           '^<(fmt|catch2|benchmark|gtest|librdkafka|mongocxx|bsoncxx|systemd|android)/'
+    Priority:        2
+  - Regex:           '^<Q'
+    Priority:        2
+  - Regex:           '^<(winsock2\.h|winsock\.h)'
+    Priority:        3
+  - Regex:           '^<(windows\.h|Windows\.h|io\.h|process\.h|direct\.h|share\.h|unistd\.h|fcntl\.h|pthread|sys/|netinet/|arpa/|netdb\.h|AvailabilityMacros\.h|dlfcn\.h|fileapi\.h|wincon\.h|winbase\.h|ws2tcpip\.h|lwp\.h|thread\.h|dirent\.h|syslog\.h|android/)'
+    Priority:        4
+  - Regex:           '^<'
+    Priority:        5
 ...
-

@@ -2,29 +2,31 @@
     #define _CRT_SECURE_NO_WARNINGS
 #endif
 
-#include <cstdio>
-#include <cstring>
-
 #include "includes.h"
 #include "spdlog/details/os.h"
 #include "spdlog/sinks/async_sink.h"
 #include "spdlog/sinks/ostream_sink.h"
 #include "test_sink.h"
 
+#include <cstdio>
+#include <cstring>
+
 template <class T>
-std::string log_info(const T& what, spdlog::level logger_level = spdlog::level::info) {
-    std::ostringstream oss;
-    auto oss_sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(oss);
+std::string log_info(const T& what, spdlog::level logger_level = spdlog::level::info)
+{
+    std::ostringstream oss{};
+    auto oss_sink{ std::make_shared<spdlog::sinks::ostream_sink_mt>(oss) };
 
     spdlog::logger oss_logger("oss", oss_sink);
     oss_logger.set_level(logger_level);
     oss_logger.set_pattern("%v");
     oss_logger.info(what);
 
-    return oss.str().substr(0, oss.str().length() - strlen(spdlog::details::os::default_eol));
+    return oss.str().substr(0, oss.str().length() - std::strlen(spdlog::details::os::default_eol));
 }
 
-TEST_CASE("basic_logging ", "[basic_logging]") {
+TEST_CASE("basic_logging ", "[basic_logging]")
+{
     // const char
     REQUIRE(log_info("Hello") == "Hello");
     REQUIRE(log_info("").empty());
@@ -34,7 +36,8 @@ TEST_CASE("basic_logging ", "[basic_logging]") {
     REQUIRE(log_info(std::string()).empty());
 }
 
-TEST_CASE("log_levels", "[log_levels]") {
+TEST_CASE("log_levels", "[log_levels]")
+{
     REQUIRE(log_info("Hello", spdlog::level::err).empty());
     REQUIRE(log_info("Hello", spdlog::level::critical).empty());
     REQUIRE(log_info("Hello", spdlog::level::info) == "Hello");
@@ -42,7 +45,8 @@ TEST_CASE("log_levels", "[log_levels]") {
     REQUIRE(log_info("Hello", spdlog::level::trace) == "Hello");
 }
 
-TEST_CASE("level_to_string_view", "[convert_to_string_view]") {
+TEST_CASE("level_to_string_view", "[convert_to_string_view]")
+{
     REQUIRE(spdlog::to_string_view(spdlog::level::trace) == "trace");
     REQUIRE(spdlog::to_string_view(spdlog::level::debug) == "debug");
     REQUIRE(spdlog::to_string_view(spdlog::level::info) == "info");
@@ -52,7 +56,8 @@ TEST_CASE("level_to_string_view", "[convert_to_string_view]") {
     REQUIRE(spdlog::to_string_view(spdlog::level::off) == "off");
 }
 
-TEST_CASE("to_short_string_view", "[convert_to_short_c_str]") {
+TEST_CASE("to_short_string_view", "[convert_to_short_c_str]")
+{
     REQUIRE(spdlog::to_short_string_view(spdlog::level::trace) == "T");
     REQUIRE(spdlog::to_short_string_view(spdlog::level::debug) == "D");
     REQUIRE(spdlog::to_short_string_view(spdlog::level::info) == "I");
@@ -62,7 +67,8 @@ TEST_CASE("to_short_string_view", "[convert_to_short_c_str]") {
     REQUIRE(spdlog::to_short_string_view(spdlog::level::off) == "O");
 }
 
-TEST_CASE("to_level_enum", "[convert_to_level_enum]") {
+TEST_CASE("to_level_enum", "[convert_to_level_enum]")
+{
     REQUIRE(spdlog::level_from_str("trace") == spdlog::level::trace);
     REQUIRE(spdlog::level_from_str("debug") == spdlog::level::debug);
     REQUIRE(spdlog::level_from_str("info") == spdlog::level::info);
@@ -85,14 +91,19 @@ TEST_CASE("to_level_enum", "[convert_to_level_enum]") {
     REQUIRE(spdlog::level_from_str("DeBuG") == spdlog::level::debug);
 }
 
-TEST_CASE("copy_ctor", "[copy_ctor]") {
+TEST_CASE("copy_ctor", "[copy_ctor]")
+{
     using spdlog::sinks::test_sink_mt;
-    auto test_sink = std::make_shared<test_sink_mt>();
-    auto logger = std::make_shared<spdlog::logger>("orig", test_sink);
+    auto test_sink{ std::make_shared<test_sink_mt>() };
+    auto logger{ std::make_shared<spdlog::logger>("orig", test_sink) };
     logger->set_pattern("%v");
-    bool error_handled = false;
-    logger->set_error_handler([&error_handled](const std::string&) { error_handled = true; });
-    spdlog::logger copied = *logger;
+    bool error_handled{ false };
+    logger->set_error_handler(
+        [&error_handled]([[maybe_unused]] const std::string& err_msg)
+        {
+            error_handled = true;
+        });
+    spdlog::logger copied{ *logger };
 
     REQUIRE(copied.name() == logger->name());
     REQUIRE(logger->sinks() == copied.sinks());
@@ -102,7 +113,7 @@ TEST_CASE("copy_ctor", "[copy_ctor]") {
     logger->info("Some message 1");
     copied.info("Some message 2");
 
-    REQUIRE(test_sink->lines().size() == 2);
+    REQUIRE(test_sink->lines().size() == 2U);
     REQUIRE(test_sink->lines()[0] == "Some message 1");
     REQUIRE(test_sink->lines()[1] == "Some message 2");
 
@@ -113,18 +124,23 @@ TEST_CASE("copy_ctor", "[copy_ctor]") {
     REQUIRE(error_handled == true);
 }
 
-TEST_CASE("move_ctor", "[move_ctor]") {
-    auto log_level = spdlog::level::critical;
-    auto flush_level = spdlog::level::warn;
+TEST_CASE("move_ctor", "[move_ctor]")
+{
+    auto log_level{ spdlog::level::critical };
+    auto flush_level{ spdlog::level::warn };
     using spdlog::sinks::test_sink_mt;
-    auto test_sink = std::make_shared<test_sink_mt>();
-    auto logger = std::make_shared<spdlog::logger>("orig", test_sink);
+    auto test_sink{ std::make_shared<test_sink_mt>() };
+    auto logger{ std::make_shared<spdlog::logger>("orig", test_sink) };
     logger->flush_on(flush_level);
     logger->set_level(log_level);
     logger->set_pattern("%v");
-    bool error_handled = false;
-    logger->set_error_handler([&error_handled](const std::string&) { error_handled = true; });
-    spdlog::logger moved = std::move(*logger);
+    bool error_handled{ false };
+    logger->set_error_handler(
+        [&error_handled]([[maybe_unused]] const std::string& err_msg)
+        {
+            error_handled = true;
+        });
+    spdlog::logger moved{ std::move(*logger) };
 
     REQUIRE(logger->name() == "");
     REQUIRE(logger->sinks().empty());
@@ -136,7 +152,7 @@ TEST_CASE("move_ctor", "[move_ctor]") {
     logger->critical("Some message 1");
     moved.critical("Some message 2");
 
-    REQUIRE(test_sink->lines().size() == 1);
+    REQUIRE(test_sink->lines().size() == 1U);
     REQUIRE(test_sink->lines()[0] == "Some message 2");
 
     // check that copied custom error handler was indeed copied
@@ -146,14 +162,19 @@ TEST_CASE("move_ctor", "[move_ctor]") {
     REQUIRE(error_handled == true);
 }
 
-TEST_CASE("clone-logger", "[clone]") {
+TEST_CASE("clone-logger", "[clone]")
+{
     using spdlog::sinks::test_sink_mt;
-    auto test_sink = std::make_shared<test_sink_mt>();
-    auto logger = std::make_shared<spdlog::logger>("orig", test_sink);
+    auto test_sink{ std::make_shared<test_sink_mt>() };
+    auto logger{ std::make_shared<spdlog::logger>("orig", test_sink) };
     logger->set_pattern("%v");
-    bool error_handled = false;
-    logger->set_error_handler([&error_handled](const std::string&) { error_handled = true; });
-    auto cloned = logger->clone("clone");
+    bool error_handled{ false };
+    logger->set_error_handler(
+        [&error_handled]([[maybe_unused]] const std::string& err_msg)
+        {
+            error_handled = true;
+        });
+    auto cloned{ logger->clone("clone") };
 
     REQUIRE(cloned->name() == "clone");
     REQUIRE(logger->sinks() == cloned->sinks());
@@ -163,7 +184,7 @@ TEST_CASE("clone-logger", "[clone]") {
     logger->info("Some message 1");
     cloned->info("Some message 2");
 
-    REQUIRE(test_sink->lines().size() == 2);
+    REQUIRE(test_sink->lines().size() == 2U);
     REQUIRE(test_sink->lines()[0] == "Some message 1");
     REQUIRE(test_sink->lines()[1] == "Some message 2");
 
@@ -174,16 +195,17 @@ TEST_CASE("clone-logger", "[clone]") {
     REQUIRE(error_handled == true);
 }
 
-TEST_CASE("clone async", "[clone]") {
+TEST_CASE("clone async", "[clone]")
+{
     using spdlog::sinks::test_sink_mt;
-    auto test_sink = std::make_shared<test_sink_mt>();
+    auto test_sink{ std::make_shared<test_sink_mt>() };
     {
-        auto cfg = spdlog::sinks::async_sink::config();
+        auto cfg{ spdlog::sinks::async_sink::config() };
         cfg.sinks.push_back(test_sink);
-        auto async_sink = spdlog::sinks::async_sink::with<test_sink_mt>();
-        auto logger = spdlog::create<spdlog::sinks::async_sink>("orig", cfg);
+        auto async_sink{ spdlog::sinks::async_sink::with<test_sink_mt>() };
+        auto logger{ spdlog::create<spdlog::sinks::async_sink>("orig", cfg) };
         logger->set_pattern("*** %v ***");
-        auto cloned = logger->clone("clone");
+        auto cloned{ logger->clone("clone") };
         REQUIRE(cloned->name() == "clone");
         REQUIRE(logger->sinks() == cloned->sinks());
         REQUIRE(logger->log_level() == cloned->log_level());
@@ -192,14 +214,15 @@ TEST_CASE("clone async", "[clone]") {
         logger->info("Some message 1");
         cloned->info("Some message 2");
     }
-    REQUIRE(test_sink->lines().size() == 2);
+    REQUIRE(test_sink->lines().size() == 2U);
     REQUIRE(test_sink->lines()[0] == "*** Some message 1 ***");
     REQUIRE(test_sink->lines()[1] == "*** Some message 2 ***");
 }
 
-TEST_CASE("global logger API", "[global logger]") {
-    std::ostringstream oss;
-    auto oss_sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(oss);
+TEST_CASE("global logger API", "[global logger]")
+{
+    std::ostringstream oss{};
+    auto oss_sink{ std::make_shared<spdlog::sinks::ostream_sink_mt>(oss) };
 
     spdlog::set_global_logger(std::make_shared<spdlog::logger>("oss", oss_sink));
     spdlog::set_pattern("*** %v");
@@ -232,8 +255,9 @@ TEST_CASE("global logger API", "[global logger]") {
 }
 
 #if defined(_WIN32)
-TEST_CASE("utf8 to utf16 conversion using windows api", "[windows utf]") {
-    spdlog::wmemory_buf_t buffer;
+TEST_CASE("utf8 to utf16 conversion using windows api", "[windows utf]")
+{
+    spdlog::wmemory_buf_t buffer{};
 
     spdlog::details::os::utf8_to_wstrbuf("", buffer);
     REQUIRE(std::wstring(buffer.data(), buffer.size()) == std::wstring(L""));
@@ -249,31 +273,39 @@ TEST_CASE("utf8 to utf16 conversion using windows api", "[windows utf]") {
 }
 #endif
 
-struct auto_closer {
-    FILE* fp = nullptr;
-    explicit auto_closer(FILE* f)
-        : fp(f) {}
+struct auto_closer
+{
+    std::FILE* fp{ nullptr };
+    explicit auto_closer(std::FILE* f)
+        : fp(f)
+    {
+    }
     auto_closer(const auto_closer&) = delete;
     auto_closer& operator=(const auto_closer&) = delete;
-    ~auto_closer() {
-        if (fp != nullptr) (void)std::fclose(fp);
+    ~auto_closer()
+    {
+        if (fp != nullptr)
+        {
+            static_cast<void>(std::fclose(fp));
+        }
     }
 };
 
-TEST_CASE("os::fwrite_bytes", "[os]") {
+TEST_CASE("os::fwrite_bytes", "[os]")
+{
     using spdlog::details::os::create_dir;
     using spdlog::details::os::fwrite_bytes;
-    const char* filename = "log_tests/test_fwrite_bytes.txt";
-    const char* msg = "hello";
+    const char* filename{ "log_tests/test_fwrite_bytes.txt" };
+    const char* msg{ "hello" };
     prepare_logdir();
     REQUIRE(create_dir("log_tests"));
     {
         auto_closer closer(std::fopen(filename, "wb"));
         REQUIRE(closer.fp != nullptr);
         REQUIRE(fwrite_bytes(msg, std::strlen(msg), closer.fp) == true);
-        REQUIRE(fwrite_bytes(msg, 0, closer.fp) == true);
+        REQUIRE(fwrite_bytes(msg, 0U, closer.fp) == true);
         std::fflush(closer.fp);
-        REQUIRE(spdlog::details::os::filesize(closer.fp) == 5);
+        REQUIRE(spdlog::details::os::filesize(closer.fp) == 5U);
     }
     // fwrite_bytes should return false on write failure
     auto_closer closer(std::fopen(filename, "r"));

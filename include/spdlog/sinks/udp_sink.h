@@ -5,7 +5,8 @@
 
 #include "../common.h"
 #include "../details/null_mutex.h"
-#include "./base_sink.h"
+#include "base_sink.h"
+
 #ifdef _WIN32
     #include "../details/udp_client_windows.h"
 #else
@@ -13,6 +14,7 @@
 #endif
 
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -21,34 +23,44 @@
 // Sends formatted log via udp
 
 SPDLOG_NAMESPACE_BEGIN
-namespace sinks {
+namespace sinks
+{
 
-struct udp_sink_config {
+struct udp_sink_config
+{
     std::string server_host;
-    uint16_t server_port;
+    std::uint16_t server_port;
 
-    udp_sink_config(std::string host, uint16_t port)
-        : server_host{std::move(host)},
-          server_port{port} {}
+    udp_sink_config(std::string host, const std::uint16_t port)
+        : server_host{ std::move(host) },
+          server_port{ port }
+    {
+    }
 };
 
 template <typename Mutex>
-class udp_sink final : public base_sink<Mutex> {
+class udp_sink final : public base_sink<Mutex>
+{
 public:
     // host can be hostname or ip address
-    explicit udp_sink(const udp_sink_config &sink_config)
-        : client_{sink_config.server_host, sink_config.server_port} {}
+    explicit udp_sink(const udp_sink_config& sink_config)
+        : client_{ sink_config.server_host, sink_config.server_port }
+    {
+    }
 
     ~udp_sink() override = default;
 
 protected:
-    void sink_it_(const details::log_msg &msg) override {
-        memory_buf_t formatted;
+    void sink_it_(const details::log_msg& msg) override
+    {
+        memory_buf_t formatted{};
         base_sink<Mutex>::formatter_->format(msg, formatted);
         client_.send(formatted.data(), formatted.size());
     }
 
-    void flush_() override {}
+    void flush_() override
+    {
+    }
     details::udp_client_unix client_;
 };
 
