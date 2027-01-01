@@ -27,25 +27,57 @@ endfunction()
 
 # Turn on warnings on the given target
 function(spdlog_enable_warnings target_name)
-    if(SPDLOG_BUILD_WARNINGS)
-        if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-            list(APPEND MSVC_OPTIONS "/W3")
-            if(MSVC_VERSION GREATER 1900) # Allow non fatal security warnings for msvc 2015
-                list(APPEND MSVC_OPTIONS "/WX")
-            endif()
-        endif()
-
-        target_compile_options(
-            ${target_name}
-            PRIVATE $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:
-                    -Wall
-                    -Wextra
-                    -Wconversion
-                    -pedantic
-                    -Werror
-                    -Wfatal-errors>
-                    $<$<CXX_COMPILER_ID:MSVC>:${MSVC_OPTIONS}>)
+    if(NOT SPDLOG_BUILD_WARNINGS)
+        return()
     endif()
+
+    set(msvc_warnings /W4 /permissive-)
+    if(MSVC_VERSION GREATER 1900) # Allow non fatal security warnings for msvc 2015
+        list(APPEND msvc_warnings /WX)
+    endif()
+
+    # clang-cl maps -Wall to MSVC /Wall (-Weverything), so pass Clang warnings through /clang:.
+    set(clang_cl_warnings
+        /W4
+        /permissive-
+        /WX
+        /clang:-Wall
+        /clang:-Wextra
+        /clang:-Wpedantic
+        /clang:-Wconversion
+        /clang:-Wsign-conversion
+        /clang:-Wshadow
+        /clang:-Wnon-virtual-dtor
+        /clang:-Wold-style-cast
+        /clang:-Woverloaded-virtual
+        /clang:-Wnull-dereference
+        /clang:-Wdouble-promotion
+        /clang:-Wformat
+        /clang:-Wformat-security
+        /clang:-Wfatal-errors)
+
+    set(gnu_clang_warnings
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wconversion
+        -Wsign-conversion
+        -Wshadow
+        -Wnon-virtual-dtor
+        -Woverloaded-virtual
+        -Wnull-dereference
+        -Wdouble-promotion
+        -Wformat=2
+        -Werror
+        -Wfatal-errors)
+
+    target_compile_options(
+        ${target_name}
+        PRIVATE
+            $<$<CXX_COMPILER_ID:MSVC>:${msvc_warnings}>
+            $<$<AND:$<CXX_COMPILER_ID:Clang>,$<BOOL:${MSVC}>>:${clang_cl_warnings}>
+            $<$<AND:$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>,$<NOT:$<BOOL:${MSVC}>>>:${gnu_clang_warnings}>
+            $<$<AND:$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>,$<NOT:$<BOOL:${MSVC}>>>:-Wold-style-cast>)
 endfunction()
 
 # Enable address sanitizer (gcc/clang only)

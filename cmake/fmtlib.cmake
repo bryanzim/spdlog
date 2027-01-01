@@ -10,6 +10,7 @@ FetchContent_GetProperties(fmt)
 if(NOT fmt_POPULATED)
     # We do not require os features of fmt
     set(FMT_OS OFF CACHE BOOL "Disable FMT_OS" FORCE)
+    set(FMT_SYSTEM_HEADERS ON CACHE BOOL "Expose fmt headers as system headers." FORCE)
     # fmt 12+ defaults FMT_INSTALL to OFF when built as a subproject; spdlog's
     # install(EXPORT) requires fmt to participate in an export set (CMake 3.23+).
     # Only enable fmt's install rules when spdlog installs
@@ -24,4 +25,10 @@ if(NOT fmt_POPULATED)
     if (MSVC)
         target_compile_options(fmt PRIVATE /wd4834)
     endif ()
+endif()
+if(TARGET fmt)
+    get_target_property(_fmt_includes fmt INTERFACE_INCLUDE_DIRECTORIES)
+    if(_fmt_includes)
+        set_property(TARGET fmt PROPERTY INTERFACE_SYSTEM_INCLUDE_DIRECTORIES ${_fmt_includes})
+    endif()
 endif()

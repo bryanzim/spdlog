@@ -36,7 +36,7 @@ class udp_client_unix
 {
     static constexpr int TX_BUFFER_SIZE{ 1024 * 10 };
     SOCKET socket_{ INVALID_SOCKET };
-    sockaddr_in addr_{ {} };
+    sockaddr_in addr_{};
 
     static void init_winsock_()
     {
@@ -51,7 +51,7 @@ class udp_client_unix
     static void throw_winsock_error_(const std::string& msg, const int last_error)
     {
         std::array<char, 512U> buf{};
-        ::FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, last_error,
+        ::FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(last_error),
                          MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), buf.data(), static_cast<DWORD>(buf.size()), nullptr);
 
         throw_spdlog_ex(fmt_lib::format("udp_sink - {}: {}", msg, buf));

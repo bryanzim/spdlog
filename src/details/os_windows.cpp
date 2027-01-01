@@ -25,6 +25,7 @@
 #include <cassert>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -99,7 +100,7 @@ namespace os
     }
     const int fd{ ::_fileno(f) };
 #if defined(_WIN64)  // 64 bits
-    __int64 ret{ ::_filelengthi64(fd) };
+    const std::int64_t ret{ ::_filelengthi64(fd) };
     if (ret >= 0)
     {
         return static_cast<std::size_t>(ret);
@@ -225,12 +226,12 @@ void wstr_to_utf8buf(wstring_view_t wstr, memory_buf_t& target)
 
     if (result_size > 0)
     {
-        target.resize(result_size);
+        target.resize(static_cast<std::size_t>(result_size));
         result_size = ::WideCharToMultiByte(CP_UTF8, 0, wstr.data(), wstr_size, target.data(), result_size, nullptr, nullptr);
 
         if (result_size > 0)
         {
-            target.resize(result_size);
+            target.resize(static_cast<std::size_t>(result_size));
             return;
         }
     }
@@ -257,7 +258,7 @@ void utf8_to_wstrbuf(string_view_t str, wmemory_buf_t& target)
 
     if (result_size > 0)
     {
-        target.resize(result_size);
+        target.resize(static_cast<std::size_t>(result_size));
         result_size = ::MultiByteToWideChar(CP_UTF8, 0, str.data(), str_size, target.data(), result_size);
         if (result_size > 0)
         {

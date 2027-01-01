@@ -45,7 +45,7 @@ class tcp_client_unix
     static void throw_winsock_error_(const std::string& msg, const int last_error)
     {
         std::array<char, 512U> buf{};
-        ::FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, last_error,
+        ::FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(last_error),
                          MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), buf.data(), static_cast<DWORD>(buf.size()), nullptr);
 
         throw_spdlog_ex(fmt_lib::format("tcp_sink - {}: {}", msg, buf));
@@ -94,8 +94,9 @@ public:
             return rv;
         }
 
+        const long nonblocking_ioctl{ static_cast<long>(FIONBIO) };
         u_long mode{ 1UL };
-        if (::ioctlsocket(sockfd, FIONBIO, &mode) == SOCKET_ERROR)
+        if (::ioctlsocket(sockfd, nonblocking_ioctl, &mode) == SOCKET_ERROR)
         {
             return SOCKET_ERROR;
         }
@@ -105,7 +106,7 @@ public:
         if ((rv == 0) || (last_error == WSAEISCONN))
         {
             mode = 0UL;
-            if (::ioctlsocket(sockfd, FIONBIO, &mode) == SOCKET_ERROR)
+            if (::ioctlsocket(sockfd, nonblocking_ioctl, &mode) == SOCKET_ERROR)
             {
                 return SOCKET_ERROR;
             }
@@ -114,7 +115,7 @@ public:
         if (last_error != WSAEWOULDBLOCK)
         {
             mode = 0UL;
-            if (::ioctlsocket(sockfd, FIONBIO, &mode))
+            if (::ioctlsocket(sockfd, nonblocking_ioctl, &mode))
             {
                 return SOCKET_ERROR;
             }
@@ -129,7 +130,7 @@ public:
         rv = ::select(0, nullptr, &wfds, nullptr, &tv_copy);
 
         mode = 0UL;
-        if (::ioctlsocket(sockfd, FIONBIO, &mode) == SOCKET_ERROR)
+        if (::ioctlsocket(sockfd, nonblocking_ioctl, &mode) == SOCKET_ERROR)
         {
             return SOCKET_ERROR;
         }

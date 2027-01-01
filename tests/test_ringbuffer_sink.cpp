@@ -12,7 +12,7 @@ TEST_CASE("test_drain", "[ringbuffer_sink]")
 
     // log more than the sink size by one and test that the first message is dropped
     // test 3 times to make sure the ringbuffer is working correctly multiple times
-    for (int i{ 0 }; i < 3; ++i)
+    for (int round{ 0 }; round < 3; ++round)
     {
         for (std::size_t i{ 0U }; i < sink_size + 1U; ++i)
         {
@@ -39,7 +39,7 @@ TEST_CASE("test_drain_raw", "[ringbuffer_sink]")
 
     // log more than the sink size by one and test that the first message is dropped
     // test 3 times to make sure the ringbuffer is working correctly multiple times
-    for (int i{ 0 }; i < 3; ++i)
+    for (int round{ 0 }; round < 3; ++round)
     {
         for (std::size_t i{ 0U }; i < sink_size + 1U; ++i)
         {

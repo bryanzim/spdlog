@@ -27,6 +27,20 @@ else()
     set_target_properties(Catch2 Catch2WithMain PROPERTIES FOLDER "third-party")
 endif()
 
+foreach(_catch2_name Catch2 Catch2WithMain Catch2::Catch2 Catch2::Catch2WithMain)
+    if(TARGET ${_catch2_name})
+        set(_catch2_target ${_catch2_name})
+        get_target_property(_catch2_aliased ${_catch2_target} ALIASED_TARGET)
+        if(_catch2_aliased)
+            set(_catch2_target ${_catch2_aliased})
+        endif()
+        get_target_property(_catch2_includes ${_catch2_target} INTERFACE_INCLUDE_DIRECTORIES)
+        if(_catch2_includes)
+            set_property(TARGET ${_catch2_target} PROPERTY INTERFACE_SYSTEM_INCLUDE_DIRECTORIES ${_catch2_includes})
+        endif()
+    endif()
+endforeach()
+
 set(SPDLOG_UTESTS_SOURCES
     test_file_helper.cpp
     test_file_logging.cpp
