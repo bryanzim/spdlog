@@ -4,47 +4,58 @@
 // circular q view of std::vector.
 #pragma once
 
+#include "spdlog/common.h"
+
 #include <cassert>
+#include <cstddef>
 #include <vector>
 
-#include <spdlog/common.h>
-
 SPDLOG_NAMESPACE_BEGIN
-namespace details {
+namespace details
+{
 template <typename T>
-class circular_q {
-    size_t max_items_ = 0;
-    typename std::vector<T>::size_type head_ = 0;
-    typename std::vector<T>::size_type tail_ = 0;
-    size_t overrun_counter_ = 0;
+class circular_q
+{
+    std::size_t max_items_{ 0U };
+    typename std::vector<T>::size_type head_{ 0U };
+    typename std::vector<T>::size_type tail_{ 0U };
+    std::size_t overrun_counter_{ 0U };
     std::vector<T> v_;
 
 public:
     using value_type = T;
 
     // empty ctor - create a disabled queue with no elements allocated at all
-    circular_q() = default;
+    explicit circular_q() = default;
 
-    explicit circular_q(size_t max_items)
-        : max_items_(max_items + 1)  // one item is reserved as marker for full q
+    explicit circular_q(const std::size_t max_items)
+        : max_items_{ max_items + 1U }  // one item is reserved as marker for full q
           ,
-          v_(max_items_) {}
+          v_(max_items_)
+    {
+    }
 
-    circular_q(const circular_q &) = default;
-    circular_q &operator=(const circular_q &) = default;
+    circular_q(const circular_q&) = default;
+    circular_q& operator=(const circular_q&) = default;
 
     // move cannot be default,
     // since we need to reset head_, tail_, etc. to zero in the moved object
-    circular_q(circular_q &&other) noexcept { copy_moveable(std::move(other)); }
+    circular_q(circular_q&& other) noexcept
+    {
+        copy_moveable(std::move(other));
+    }
 
-    circular_q &operator=(circular_q &&other) noexcept {
+    circular_q& operator=(circular_q&& other) noexcept
+    {
         copy_moveable(std::move(other));
         return *this;
     }
 
     // push back, overrun (oldest) item if no room left
-    void push_back(T &&item) {
-        if (max_items_ > 0) {
+    void push_back(T&& item)
+    {
+        if (max_items_ > 0U)
+        {
             v_[tail_] = std::move(item);
             tail_ = (tail_ + 1) % max_items_;
 
@@ -58,53 +69,78 @@ public:
 
     // Return const reference to the front item.
     // If there are no elements in the container, the behavior is undefined.
-    [[nodiscard]] const T &front() const { return v_[head_]; }
+    [[nodiscard]] const T& front() const
+    {
+        return v_[head_];
+    }
 
     // Return reference to the front item.
     // If there are no elements in the container, the behavior is undefined.
-    [[nodiscard]] T &front() { return v_[head_]; }
+    [[nodiscard]] T& front()
+    {
+        return v_[head_];
+    }
 
     // Return number of elements actually stored
-    [[nodiscard]] size_t size() const {
-        if (tail_ >= head_) {
+    [[nodiscard]] std::size_t size() const
+    {
+        if (tail_ >= head_)
+        {
             return tail_ - head_;
-        } else {
+        }
+        else
+        {
             return max_items_ - (head_ - tail_);
         }
     }
 
     // Return const reference to item by index.
     // If index is out of range 0…size()-1, the behavior is undefined.
-    const T &operator[](size_t idx) const {
+    [[nodiscard]] const T& operator[](const std::size_t idx) const
+    {
         assert(idx < size());
-        assert(max_items_ > 0);
+        assert(max_items_ > 0U);
         return v_[(head_ + idx) % max_items_];
     }
 
     // Pop item from front if not empty.
-    void pop_front() {
-        if (!empty()) {
+    void pop_front()
+    {
+        if (!empty())
+        {
             head_ = (head_ + 1) % max_items_;
         }
     }
 
-    [[nodiscard]] bool empty() const { return tail_ == head_; }
+    [[nodiscard]] bool empty() const
+    {
+        return tail_ == head_;
+    }
 
-    [[nodiscard]] bool full() const {
+    [[nodiscard]] bool full() const
+    {
         // head is ahead of the tail by 1
-        if (max_items_ > 0) {
+        if (max_items_ > 0U)
+        {
             return ((tail_ + 1) % max_items_) == head_;
         }
         return true;
     }
 
-    [[nodiscard]] size_t overrun_counter() const { return overrun_counter_; }
+    [[nodiscard]] std::size_t overrun_counter() const
+    {
+        return overrun_counter_;
+    }
 
-    void reset_overrun_counter() { overrun_counter_ = 0; }
+    void reset_overrun_counter()
+    {
+        overrun_counter_ = 0U;
+    }
 
 private:
     // copy from other&& and reset it to disabled state
-    void copy_moveable(circular_q &&other) noexcept {
+    void copy_moveable(circular_q&& other) noexcept
+    {
         max_items_ = other.max_items_;
         head_ = other.head_;
         tail_ = other.tail_;
@@ -112,9 +148,9 @@ private:
         v_ = std::move(other.v_);
 
         // put &&other in disabled, but valid state
-        other.max_items_ = 0;
-        other.head_ = other.tail_ = 0;
-        other.overrun_counter_ = 0;
+        other.max_items_ = 0U;
+        other.head_ = other.tail_ = 0U;
+        other.overrun_counter_ = 0U;
     }
 };
 }  // namespace details

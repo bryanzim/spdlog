@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <filesystem>
+#include "namespace.h"
 
-#include "./namespace.h"
+#include <filesystem>
 
 #ifdef _WIN32
     // In windows, add L prefix for filename literals (e.g. L"filename.txt")

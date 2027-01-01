@@ -3,95 +3,123 @@
 
 #include "spdlog/pattern_formatter.h"
 
-#include <algorithm>
-#include <array>
-#include <cctype>
-#include <chrono>
-#include <ctime>
-#include <string>
-#include <thread>
-#include <utility>
-
 #include "spdlog/common.h"
 #include "spdlog/details/fmt_helper.h"
 #include "spdlog/details/log_msg.h"
 #include "spdlog/details/os.h"
 #include "spdlog/formatter.h"
 
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <ctime>
+#include <string>
+#include <thread>
+#include <utility>
+
 SPDLOG_NAMESPACE_BEGIN
-namespace details {
+namespace details
+{
 
 ///////////////////////////////////////////////////////////////////////
 // name & level pattern appender
 ///////////////////////////////////////////////////////////////////////
-class scoped_padder {
+class scoped_padder
+{
 public:
-    scoped_padder(size_t wrapped_size, const padding_info &padinfo, memory_buf_t &dest)
+    scoped_padder(const std::size_t wrapped_size, const padding_info& padinfo, memory_buf_t& dest)
         : padinfo_(padinfo),
-          dest_(dest) {
+          dest_(dest)
+    {
         remaining_pad_ = static_cast<long>(padinfo.width_) - static_cast<long>(wrapped_size);
-        if (remaining_pad_ <= 0) {
+        if (remaining_pad_ <= 0)
+        {
             return;
         }
 
-        if (padinfo_.side_ == padding_info::pad_side::left) {
+        if (padinfo_.side_ == padding_info::pad_side::left)
+        {
             pad_it(remaining_pad_);
             remaining_pad_ = 0;
-        } else if (padinfo_.side_ == padding_info::pad_side::center) {
-            auto half_pad = remaining_pad_ / 2;
-            auto reminder = remaining_pad_ & 1;
+        }
+        else if (padinfo_.side_ == padding_info::pad_side::center)
+        {
+            const auto half_pad{ remaining_pad_ / 2 };
+            const auto reminder{ remaining_pad_ & 1 };
             pad_it(half_pad);
             remaining_pad_ = half_pad + reminder;  // for the right side
         }
     }
 
-    scoped_padder(const scoped_padder &) = delete;
-    scoped_padder &operator=(const scoped_padder &) = delete;
-    scoped_padder(scoped_padder &&) = delete;
-    scoped_padder &operator=(scoped_padder &&) = delete;
+    scoped_padder(const scoped_padder&) = delete;
+    scoped_padder& operator=(const scoped_padder&) = delete;
+    scoped_padder(scoped_padder&&) = delete;
+    scoped_padder& operator=(scoped_padder&&) = delete;
 
     template <typename T>
-    static unsigned int count_digits(T n) {
+    [[nodiscard]] static unsigned int count_digits(const T n)
+    {
         return fmt_helper::count_digits(n);
     }
 
-    ~scoped_padder() {
-        if (remaining_pad_ >= 0) {
+    ~scoped_padder()
+    {
+        if (remaining_pad_ >= 0)
+        {
             pad_it(remaining_pad_);
-        } else if (padinfo_.truncate_) {
-            long new_size = static_cast<long>(dest_.size()) + remaining_pad_;
-            if (new_size < 0) {
+        }
+        else if (padinfo_.truncate_)
+        {
+            long new_size{ static_cast<long>(dest_.size()) + remaining_pad_ };
+            if (new_size < 0)
+            {
                 new_size = 0;
             }
-            dest_.resize(static_cast<size_t>(new_size));
+            dest_.resize(static_cast<std::size_t>(new_size));
         }
     }
 
 private:
-    void pad_it(long count) { fmt_helper::append_string_view(string_view_t(spaces_.data(), static_cast<size_t>(count)), dest_); }
+    void pad_it(long count)
+    {
+        fmt_helper::append_string_view(string_view_t(spaces_.data(), static_cast<std::size_t>(count)), dest_);
+    }
 
-    const padding_info &padinfo_;
-    memory_buf_t &dest_;
+    const padding_info& padinfo_;
+    memory_buf_t& dest_;
     long remaining_pad_;
-    string_view_t spaces_{"                                                                ", 64};
+    string_view_t spaces_{ "                                                                ", 64 };
 };
 
-struct null_scoped_padder {
-    null_scoped_padder(size_t /*wrapped_size*/, const padding_info & /*padinfo*/, memory_buf_t & /*dest*/) {}
+struct null_scoped_padder
+{
+    null_scoped_padder([[maybe_unused]] std::size_t wrapped_size,
+                       [[maybe_unused]] const padding_info& padinfo,
+                       [[maybe_unused]] memory_buf_t& dest)
+    {
+    }
 
     template <typename T>
-    static unsigned int count_digits(T /* number */) {
+    static unsigned int count_digits([[maybe_unused]] T number)
+    {
         return 0;
     }
 };
 
 template <typename ScopedPadder>
-class name_formatter final : public flag_formatter {
+class name_formatter final : public flag_formatter
+{
 public:
-    explicit name_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit name_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
         ScopedPadder p(msg.logger_name.size(), padinfo_, dest);
         fmt_helper::append_string_view(msg.logger_name, dest);
     }
@@ -99,13 +127,17 @@ public:
 
 // log level appender
 template <typename ScopedPadder>
-class level_formatter final : public flag_formatter {
+class level_formatter final : public flag_formatter
+{
 public:
-    explicit level_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit level_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        auto level_name = to_string_view(msg.log_level);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        const auto level_name{ to_string_view(msg.log_level) };
         ScopedPadder p(level_name.size(), padinfo_, dest);
         fmt_helper::append_string_view(level_name, dest);
     }
@@ -113,13 +145,17 @@ public:
 
 // short log level appender
 template <typename ScopedPadder>
-class short_level_formatter final : public flag_formatter {
+class short_level_formatter final : public flag_formatter
+{
 public:
-    explicit short_level_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit short_level_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        auto level_name = to_short_string_view(msg.log_level);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        const auto level_name{ to_short_string_view(msg.log_level) };
         ScopedPadder p(level_name.size(), padinfo_, dest);
         fmt_helper::append_string_view(level_name, dest);
     }
@@ -128,72 +164,94 @@ public:
 ///////////////////////////////////////////////////////////////////////
 // Date time pattern formatters
 ///////////////////////////////////////////////////////////////////////
-static const char *ampm(const tm &t) { return t.tm_hour >= 12 ? "PM" : "AM"; }
+[[nodiscard]] static const constexpr char* ampm(const std::tm& t) noexcept
+{
+    return t.tm_hour >= 12 ? "PM" : "AM";
+}
 
-static int to12h(const tm &t) { return t.tm_hour > 12 ? t.tm_hour - 12 : t.tm_hour; }
+[[nodiscard]] static constexpr int to12h(const std::tm& t) noexcept
+{
+    return t.tm_hour > 12 ? t.tm_hour - 12 : t.tm_hour;
+}
 
 // Abbreviated weekday name
-static constexpr std::array<const char *, 7> days{{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}};
+static constexpr std::array<const char*, 7> days{ { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" } };
 
 template <typename ScopedPadder>
-class a_formatter final : public flag_formatter {
+class a_formatter final : public flag_formatter
+{
 public:
-    explicit a_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit a_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        string_view_t field_value{days.at(static_cast<size_t>(tm_time.tm_wday))};
+    void format(const log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        string_view_t field_value{ days.at(static_cast<std::size_t>(tm_time.tm_wday)) };
         ScopedPadder p(field_value.size(), padinfo_, dest);
         fmt_helper::append_string_view(field_value, dest);
     }
 };
 
 // Full weekday name
-static constexpr std::array<const char *, 7> full_days{
-    {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}};
+static constexpr std::array<const char*, 7> full_days{ { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+                                                         "Saturday" } };
 
 template <typename ScopedPadder>
-class A_formatter final : public flag_formatter {
+class A_formatter final : public flag_formatter
+{
 public:
-    explicit A_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit A_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        string_view_t field_value{full_days.at(static_cast<size_t>(tm_time.tm_wday))};
+    void format(const log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        string_view_t field_value{ full_days.at(static_cast<std::size_t>(tm_time.tm_wday)) };
         ScopedPadder p(field_value.size(), padinfo_, dest);
         fmt_helper::append_string_view(field_value, dest);
     }
 };
 
 // Abbreviated month
-static constexpr std::array<const char *, 12> months{
-    {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}};
+static constexpr std::array<const char*, 12> months{ { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
+                                                       "Nov", "Dec" } };
 
 template <typename ScopedPadder>
-class b_formatter final : public flag_formatter {
+class b_formatter final : public flag_formatter
+{
 public:
-    explicit b_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit b_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        string_view_t field_value{months.at(static_cast<size_t>(tm_time.tm_mon))};
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        string_view_t field_value{ months.at(static_cast<std::size_t>(tm_time.tm_mon)) };
         ScopedPadder p(field_value.size(), padinfo_, dest);
         fmt_helper::append_string_view(field_value, dest);
     }
 };
 
 // Full month name
-static constexpr std::array<const char *, 12> full_months{
-    {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}};
+static constexpr std::array<const char*, 12> full_months{ { "January", "February", "March", "April", "May", "June", "July",
+                                                            "August", "September", "October", "November", "December" } };
 
 template <typename ScopedPadder>
-class B_formatter final : public flag_formatter {
+class B_formatter final : public flag_formatter
+{
 public:
-    explicit B_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit B_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        string_view_t field_value{full_months.at(static_cast<size_t>(tm_time.tm_mon))};
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        string_view_t field_value{ full_months.at(static_cast<std::size_t>(tm_time.tm_mon)) };
         ScopedPadder p(field_value.size(), padinfo_, dest);
         fmt_helper::append_string_view(field_value, dest);
     }
@@ -201,18 +259,22 @@ public:
 
 // Date and time representation (Thu Aug 23 15:35:46 2014)
 template <typename ScopedPadder>
-class c_formatter final : public flag_formatter {
+class c_formatter final : public flag_formatter
+{
 public:
-    explicit c_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit c_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 24;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 24U };
         ScopedPadder p(field_size, padinfo_, dest);
 
-        fmt_helper::append_string_view(days.at(static_cast<size_t>(tm_time.tm_wday)), dest);
+        fmt_helper::append_string_view(days.at(static_cast<std::size_t>(tm_time.tm_wday)), dest);
         dest.push_back(' ');
-        fmt_helper::append_string_view(months.at(static_cast<size_t>(tm_time.tm_mon)), dest);
+        fmt_helper::append_string_view(months.at(static_cast<std::size_t>(tm_time.tm_mon)), dest);
         dest.push_back(' ');
         fmt_helper::append_int(tm_time.tm_mday, dest);
         dest.push_back(' ');
@@ -230,13 +292,17 @@ public:
 
 // year - 2 digit
 template <typename ScopedPadder>
-class C_formatter final : public flag_formatter {
+class C_formatter final : public flag_formatter
+{
 public:
-    explicit C_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit C_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 2;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 2U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::pad2(tm_time.tm_year % 100, dest);
     }
@@ -244,13 +310,17 @@ public:
 
 // Short MM/DD/YY date, equivalent to %m/%d/%y 08/23/01
 template <typename ScopedPadder>
-class D_formatter final : public flag_formatter {
+class D_formatter final : public flag_formatter
+{
 public:
-    explicit D_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit D_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 8;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 8U };
         ScopedPadder p(field_size, padinfo_, dest);
 
         fmt_helper::pad2(tm_time.tm_mon + 1, dest);
@@ -263,13 +333,17 @@ public:
 
 // year - 4 digit
 template <typename ScopedPadder>
-class Y_formatter final : public flag_formatter {
+class Y_formatter final : public flag_formatter
+{
 public:
-    explicit Y_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit Y_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 4;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 4U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::append_int(tm_time.tm_year + 1900, dest);
     }
@@ -277,13 +351,17 @@ public:
 
 // month 1-12
 template <typename ScopedPadder>
-class m_formatter final : public flag_formatter {
+class m_formatter final : public flag_formatter
+{
 public:
-    explicit m_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit m_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 2;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 2U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::pad2(tm_time.tm_mon + 1, dest);
     }
@@ -291,13 +369,17 @@ public:
 
 // day of month 1-31
 template <typename ScopedPadder>
-class d_formatter final : public flag_formatter {
+class d_formatter final : public flag_formatter
+{
 public:
-    explicit d_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit d_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 2;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 2U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::pad2(tm_time.tm_mday, dest);
     }
@@ -305,13 +387,17 @@ public:
 
 // hours in 24 format 0-23
 template <typename ScopedPadder>
-class H_formatter final : public flag_formatter {
+class H_formatter final : public flag_formatter
+{
 public:
-    explicit H_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit H_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 2;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 2U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::pad2(tm_time.tm_hour, dest);
     }
@@ -319,13 +405,17 @@ public:
 
 // hours in 12 format 1-12
 template <typename ScopedPadder>
-class I_formatter final : public flag_formatter {
+class I_formatter final : public flag_formatter
+{
 public:
-    explicit I_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit I_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 2;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 2U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::pad2(to12h(tm_time), dest);
     }
@@ -333,13 +423,17 @@ public:
 
 // minutes 0-59
 template <typename ScopedPadder>
-class M_formatter final : public flag_formatter {
+class M_formatter final : public flag_formatter
+{
 public:
-    explicit M_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit M_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 2;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 2U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::pad2(tm_time.tm_min, dest);
     }
@@ -347,13 +441,17 @@ public:
 
 // seconds 0-59
 template <typename ScopedPadder>
-class S_formatter final : public flag_formatter {
+class S_formatter final : public flag_formatter
+{
 public:
-    explicit S_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit S_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 2;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 2U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::pad2(tm_time.tm_sec, dest);
     }
@@ -361,75 +459,95 @@ public:
 
 // milliseconds
 template <typename ScopedPadder>
-class e_formatter final : public flag_formatter {
+class e_formatter final : public flag_formatter
+{
 public:
-    explicit e_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit e_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        auto millis = fmt_helper::time_fraction<std::chrono::milliseconds>(msg.time);
-        constexpr size_t field_size = 3;
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        const auto millis{ fmt_helper::time_fraction<std::chrono::milliseconds>(msg.time) };
+        constexpr std::size_t field_size{ 3U };
         ScopedPadder p(field_size, padinfo_, dest);
-        fmt_helper::pad3(static_cast<uint32_t>(millis.count()), dest);
+        fmt_helper::pad3(static_cast<std::uint32_t>(millis.count()), dest);
     }
 };
 
 // microseconds
 template <typename ScopedPadder>
-class f_formatter final : public flag_formatter {
+class f_formatter final : public flag_formatter
+{
 public:
-    explicit f_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit f_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        auto micros = fmt_helper::time_fraction<std::chrono::microseconds>(msg.time);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        const auto micros{ fmt_helper::time_fraction<std::chrono::microseconds>(msg.time) };
 
-        constexpr size_t field_size = 6;
+        constexpr std::size_t field_size{ 6U };
         ScopedPadder p(field_size, padinfo_, dest);
-        fmt_helper::pad6(static_cast<size_t>(micros.count()), dest);
+        fmt_helper::pad6(static_cast<std::size_t>(micros.count()), dest);
     }
 };
 
 // nanoseconds
 template <typename ScopedPadder>
-class F_formatter final : public flag_formatter {
+class F_formatter final : public flag_formatter
+{
 public:
-    explicit F_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit F_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        auto ns = fmt_helper::time_fraction<std::chrono::nanoseconds>(msg.time);
-        constexpr size_t field_size = 9;
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        const auto ns{ fmt_helper::time_fraction<std::chrono::nanoseconds>(msg.time) };
+        constexpr std::size_t field_size{ 9U };
         ScopedPadder p(field_size, padinfo_, dest);
-        fmt_helper::pad9(static_cast<size_t>(ns.count()), dest);
+        fmt_helper::pad9(static_cast<std::size_t>(ns.count()), dest);
     }
 };
 
 // seconds since epoch
 template <typename ScopedPadder>
-class E_formatter final : public flag_formatter {
+class E_formatter final : public flag_formatter
+{
 public:
-    explicit E_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit E_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        constexpr size_t field_size = 10;
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 10U };
         ScopedPadder p(field_size, padinfo_, dest);
-        auto duration = msg.time.time_since_epoch();
-        auto seconds = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
+        const auto duration{ msg.time.time_since_epoch() };
+        const auto seconds{ std::chrono::duration_cast<std::chrono::seconds>(duration).count() };
         fmt_helper::append_int(seconds, dest);
     }
 };
 
 // AM/PM
 template <typename ScopedPadder>
-class p_formatter final : public flag_formatter {
+class p_formatter final : public flag_formatter
+{
 public:
-    explicit p_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit p_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 2;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 2U };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::append_string_view(ampm(tm_time), dest);
     }
@@ -437,13 +555,17 @@ public:
 
 // 12-hour clock 02:55:02 pm
 template <typename ScopedPadder>
-class r_formatter final : public flag_formatter {
+class r_formatter final : public flag_formatter
+{
 public:
-    explicit r_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit r_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 11;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 11U };
         ScopedPadder p(field_size, padinfo_, dest);
 
         fmt_helper::pad2(to12h(tm_time), dest);
@@ -458,13 +580,17 @@ public:
 
 // 24-hour HH:MM time, equivalent to %H:%M
 template <typename ScopedPadder>
-class R_formatter final : public flag_formatter {
+class R_formatter final : public flag_formatter
+{
 public:
-    explicit R_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit R_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 5;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 5U };
         ScopedPadder p(field_size, padinfo_, dest);
 
         fmt_helper::pad2(tm_time.tm_hour, dest);
@@ -475,13 +601,17 @@ public:
 
 // ISO 8601 time format (HH:MM:SS), equivalent to %H:%M:%S
 template <typename ScopedPadder>
-class T_formatter final : public flag_formatter {
+class T_formatter final : public flag_formatter
+{
 public:
-    explicit T_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit T_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 8;
+    void format(const details::log_msg&, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 8U };
         ScopedPadder p(field_size, padinfo_, dest);
 
         fmt_helper::pad2(tm_time.tm_hour, dest);
@@ -494,37 +624,45 @@ public:
 
 // ISO 8601 offset from UTC in timezone (+-HH:MM)
 template <typename ScopedPadder>
-class z_formatter final : public flag_formatter {
+class z_formatter final : public flag_formatter
+{
 public:
     explicit z_formatter(padding_info padinfo, pattern_time_type time_type)
         : flag_formatter(padinfo),
-          time_type_(time_type) {}
+          time_type_(time_type)
+    {
+    }
 
     ~z_formatter() override = default;
-    z_formatter(const z_formatter &) = delete;
-    z_formatter &operator=(const z_formatter &) = delete;
-    z_formatter(z_formatter &&) = delete;
-    z_formatter &operator=(z_formatter &&) = delete;
+    z_formatter(const z_formatter&) = delete;
+    z_formatter& operator=(const z_formatter&) = delete;
+    z_formatter(z_formatter&&) = delete;
+    z_formatter& operator=(z_formatter&&) = delete;
 
-    void format(const details::log_msg &msg, const std::tm &tm_time, memory_buf_t &dest) override {
-        constexpr size_t field_size = 6;
+    void format(const details::log_msg& msg, const std::tm& tm_time, memory_buf_t& dest) override
+    {
+        constexpr std::size_t field_size{ 6U };
         ScopedPadder p(field_size, padinfo_, dest);
 
 #ifdef SPDLOG_NO_TZ_OFFSET
-        const char *const placeholder = "+??:??";
+        const char* const placeholder{ "+??:??" };
         dest.append(placeholder, placeholder + 6);
 #else
-        if (time_type_ == pattern_time_type::utc) {
-            const char *zeroes = "+00:00";
+        if (time_type_ == pattern_time_type::utc)
+        {
+            const char* const zeroes{ "+00:00" };
             dest.append(zeroes, zeroes + 6);
             return;
         }
 
-        auto total_minutes = get_cached_offset(msg, tm_time);
-        if (total_minutes < 0) {
+        auto total_minutes{ get_cached_offset(msg, tm_time) };
+        if (total_minutes < 0)
+        {
             total_minutes = -total_minutes;
             dest.push_back('-');
-        } else {
+        }
+        else
+        {
             dest.push_back('+');
         }
         fmt_helper::pad2(total_minutes / 60, dest);  // hours
@@ -535,12 +673,14 @@ public:
 
 private:
     pattern_time_type time_type_;
-    log_clock::time_point last_update_{std::chrono::seconds(0)};
-    int offset_minutes_{0};
+    log_clock::time_point last_update_{ std::chrono::seconds(0) };
+    int offset_minutes_{ 0 };
 
-    int get_cached_offset(const log_msg &msg, const std::tm &tm_time) {
+    int get_cached_offset(const log_msg& msg, const std::tm& tm_time)
+    {
         // refresh every 10 seconds
-        if (msg.time - last_update_ >= std::chrono::seconds(10)) {
+        if (msg.time - last_update_ >= std::chrono::seconds(10))
+        {
             offset_minutes_ = os::utc_minutes_offset(tm_time);
             last_update_ = msg.time;
         }
@@ -550,13 +690,17 @@ private:
 
 // Thread id
 template <typename ScopedPadder>
-class t_formatter final : public flag_formatter {
+class t_formatter final : public flag_formatter
+{
 public:
-    explicit t_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit t_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        const auto field_size = ScopedPadder::count_digits(msg.thread_id);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        const auto field_size{ ScopedPadder::count_digits(msg.thread_id) };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::append_int(msg.thread_id, dest);
     }
@@ -564,49 +708,68 @@ public:
 
 // Current pid
 template <typename ScopedPadder>
-class pid_formatter final : public flag_formatter {
+class pid_formatter final : public flag_formatter
+{
 public:
-    explicit pid_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit pid_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &, memory_buf_t &dest) override {
-        const auto pid = static_cast<uint32_t>(details::os::pid());
-        auto field_size = ScopedPadder::count_digits(pid);
+    void format(const details::log_msg&, const std::tm&, memory_buf_t& dest) override
+    {
+        const auto pid{ static_cast<std::uint32_t>(details::os::pid()) };
+        auto field_size{ ScopedPadder::count_digits(pid) };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::append_int(pid, dest);
     }
 };
 
 template <typename ScopedPadder>
-class v_formatter final : public flag_formatter {
+class v_formatter final : public flag_formatter
+{
 public:
-    explicit v_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit v_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
         ScopedPadder p(msg.payload.size(), padinfo_, dest);
         fmt_helper::append_string_view(msg.payload, dest);
     }
 };
 
-class ch_formatter final : public flag_formatter {
+class ch_formatter final : public flag_formatter
+{
 public:
-    explicit ch_formatter(char ch)
-        : ch_(ch) {}
+    explicit ch_formatter(const char ch)
+        : ch_(ch)
+    {
+    }
 
-    void format(const details::log_msg &, const std::tm &, memory_buf_t &dest) override { dest.push_back(ch_); }
+    void format(const details::log_msg&, const std::tm&, memory_buf_t& dest) override
+    {
+        dest.push_back(ch_);
+    }
 
 private:
     char ch_;
 };
 
 // aggregate user chars to display as is
-class aggregate_formatter final : public flag_formatter {
+class aggregate_formatter final : public flag_formatter
+{
 public:
-    aggregate_formatter() = default;
+    explicit aggregate_formatter() = default;
 
-    void add_ch(char ch) { str_ += ch; }
-    void format(const details::log_msg &, const std::tm &, memory_buf_t &dest) override {
+    void add_ch(const char ch)
+    {
+        str_ += ch;
+    }
+    void format(const details::log_msg&, const std::tm&, memory_buf_t& dest) override
+    {
         fmt_helper::append_string_view(str_, dest);
     }
 
@@ -615,39 +778,55 @@ private:
 };
 
 // mark the color range. expect it to be in the form of "%^colored text%$"
-class color_start_formatter final : public flag_formatter {
+class color_start_formatter final : public flag_formatter
+{
 public:
-    explicit color_start_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit color_start_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
         msg.color_range_start = dest.size();
     }
 };
 
-class color_stop_formatter final : public flag_formatter {
+class color_stop_formatter final : public flag_formatter
+{
 public:
-    explicit color_stop_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit color_stop_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override { msg.color_range_end = dest.size(); }
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        msg.color_range_end = dest.size();
+    }
 };
 
 // print source location
 template <typename ScopedPadder>
-class source_location_formatter final : public flag_formatter {
+class source_location_formatter final : public flag_formatter
+{
 public:
-    explicit source_location_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit source_location_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        if (msg.source.empty()) {
-            ScopedPadder p(0, padinfo_, dest);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        if (msg.source.empty())
+        {
+            ScopedPadder p(0U, padinfo_, dest);
             return;
         }
 
-        size_t text_size = 0;
-        if (padinfo_.enabled()) {
+        std::size_t text_size{ 0U };
+        if (padinfo_.enabled())
+        {
             // calc text size for padding based on "filename:line"
             text_size = std::char_traits<char>::length(msg.source.filename) + ScopedPadder::count_digits(msg.source.line) + 1;
         }
@@ -661,53 +840,68 @@ public:
 
 // print source filename
 template <typename ScopedPadder>
-class source_filename_formatter final : public flag_formatter {
+class source_filename_formatter final : public flag_formatter
+{
 public:
-    explicit source_filename_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit source_filename_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        if (msg.source.empty()) {
-            ScopedPadder p(0, padinfo_, dest);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        if (msg.source.empty())
+        {
+            ScopedPadder p(0U, padinfo_, dest);
             return;
         }
-        size_t text_size = padinfo_.enabled() ? std::char_traits<char>::length(msg.source.filename) : 0;
+        const std::size_t text_size{ padinfo_.enabled() ? std::char_traits<char>::length(msg.source.filename) : 0U };
         ScopedPadder p(text_size, padinfo_, dest);
         fmt_helper::append_string_view(msg.source.filename, dest);
     }
 };
 
 template <typename ScopedPadder>
-class short_filename_formatter final : public flag_formatter {
+class short_filename_formatter final : public flag_formatter
+{
 public:
-    explicit short_filename_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit short_filename_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        if (msg.source.empty()) {
-            ScopedPadder p(0, padinfo_, dest);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        if (msg.source.empty())
+        {
+            ScopedPadder p(0U, padinfo_, dest);
             return;
         }
-        const char *filename = msg.source.short_filename;
-        size_t text_size = padinfo_.enabled() ? std::char_traits<char>::length(filename) : 0;
+        const char* filename{ msg.source.short_filename };
+        const std::size_t text_size{ padinfo_.enabled() ? std::char_traits<char>::length(filename) : 0U };
         ScopedPadder p(text_size, padinfo_, dest);
         fmt_helper::append_string_view(filename, dest);
     }
 };
 
 template <typename ScopedPadder>
-class source_linenum_formatter final : public flag_formatter {
+class source_linenum_formatter final : public flag_formatter
+{
 public:
-    explicit source_linenum_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit source_linenum_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        if (msg.source.empty()) {
-            ScopedPadder p(0, padinfo_, dest);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        if (msg.source.empty())
+        {
+            ScopedPadder p(0U, padinfo_, dest);
             return;
         }
 
-        auto field_size = ScopedPadder::count_digits(msg.source.line);
+        const auto field_size{ ScopedPadder::count_digits(msg.source.line) };
         ScopedPadder p(field_size, padinfo_, dest);
         fmt_helper::append_int(msg.source.line, dest);
     }
@@ -715,17 +909,22 @@ public:
 
 // print source funcname
 template <typename ScopedPadder>
-class source_funcname_formatter final : public flag_formatter {
+class source_funcname_formatter final : public flag_formatter
+{
 public:
-    explicit source_funcname_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit source_funcname_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        if (msg.source.empty()) {
-            ScopedPadder p(0, padinfo_, dest);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        if (msg.source.empty())
+        {
+            ScopedPadder p(0U, padinfo_, dest);
             return;
         }
-        size_t text_size = padinfo_.enabled() ? std::char_traits<char>::length(msg.source.funcname) : 0;
+        const std::size_t text_size{ padinfo_.enabled() ? std::char_traits<char>::length(msg.source.funcname) : 0U };
         ScopedPadder p(text_size, padinfo_, dest);
         fmt_helper::append_string_view(msg.source.funcname, dest);
     }
@@ -733,20 +932,24 @@ public:
 
 // print elapsed time since last message
 template <typename ScopedPadder, typename Units>
-class elapsed_formatter final : public flag_formatter {
+class elapsed_formatter final : public flag_formatter
+{
 public:
     using DurationUnits = Units;
 
-    explicit elapsed_formatter(padding_info padinfo)
+    explicit elapsed_formatter(const padding_info padinfo)
         : flag_formatter(padinfo),
-          last_message_time_(log_clock::now()) {}
+          last_message_time_(log_clock::now())
+    {
+    }
 
-    void format(const details::log_msg &msg, const std::tm &, memory_buf_t &dest) override {
-        auto delta = (std::max)(msg.time - last_message_time_, log_clock::duration::zero());
-        auto delta_units = std::chrono::duration_cast<DurationUnits>(delta);
+    void format(const details::log_msg& msg, const std::tm&, memory_buf_t& dest) override
+    {
+        const auto delta{ (std::max)(msg.time - last_message_time_, log_clock::duration::zero()) };
+        const auto delta_units{ std::chrono::duration_cast<DurationUnits>(delta) };
         last_message_time_ = msg.time;
-        auto delta_count = static_cast<size_t>(delta_units.count());
-        auto n_digits = static_cast<size_t>(ScopedPadder::count_digits(delta_count));
+        const auto delta_count{ static_cast<std::size_t>(delta_units.count()) };
+        const auto n_digits{ static_cast<std::size_t>(ScopedPadder::count_digits(delta_count)) };
         ScopedPadder p(n_digits, padinfo_, dest);
         fmt_helper::append_int(delta_count, dest);
     }
@@ -757,34 +960,39 @@ private:
 
 // Full info formatter
 // pattern: [%Y-%m-%d %H:%M:%S.%e] [%n] [%l] [%s:%#] %v
-class default_format_formatter final : public flag_formatter {
+class default_format_formatter final : public flag_formatter
+{
 public:
     // clang-format off
     // aligned level names
-    static constexpr std::string_view trace_str =    "[trace] ";
-    static constexpr std::string_view debug_str =    "[debug] ";
-    static constexpr std::string_view info_str  =    "[info ] ";
-    static constexpr std::string_view warn_str  =    "[warn ] ";
-    static constexpr std::string_view error_str =    "[error] ";
-    static constexpr std::string_view critical_str = "[crit ] ";
-    static constexpr std::string_view off_str =      "[off  ] ";
+    static constexpr std::string_view trace_str{ "[trace] " };
+    static constexpr std::string_view debug_str{ "[debug] " };
+    static constexpr std::string_view info_str{ "[info ] " };
+    static constexpr std::string_view warn_str{ "[warn ] " };
+    static constexpr std::string_view error_str{ "[error] " };
+    static constexpr std::string_view critical_str{ "[crit ] " };
+    static constexpr std::string_view off_str{ "[off  ] " };
     // clang-format on
-    static constexpr std::array<std::string_view, levels_count> padded_levels{
-        {trace_str, debug_str, info_str, warn_str, error_str, critical_str, off_str}};
+    static constexpr std::array<std::string_view, levels_count> padded_levels{ { trace_str, debug_str, info_str, warn_str,
+                                                                                 error_str, critical_str, off_str } };
 
-    explicit default_format_formatter(padding_info padinfo)
-        : flag_formatter(padinfo) {}
+    explicit default_format_formatter(const padding_info padinfo)
+        : flag_formatter(padinfo)
+    {
+    }
 
-    void format(const log_msg &msg, const std::tm &tm_time, memory_buf_t &dest) override {
+    void format(const log_msg& msg, const std::tm& tm_time, memory_buf_t& dest) override
+    {
         using std::chrono::duration_cast;
         using std::chrono::milliseconds;
         using std::chrono::seconds;
 
         // cache the date/time part for the next second.
-        auto duration = msg.time.time_since_epoch();
-        auto secs = duration_cast<seconds>(duration);
+        const auto duration{ msg.time.time_since_epoch() };
+        const auto secs{ duration_cast<seconds>(duration) };
 
-        if (cache_timestamp_ != secs || cached_datetime_.size() == 0) {
+        if ((cache_timestamp_ != secs) || (cached_datetime_.size() == 0U))
+        {
             cached_datetime_.clear();
             cached_datetime_.push_back('[');
             fmt_helper::append_int(tm_time.tm_year + 1900, cached_datetime_);
@@ -809,13 +1017,14 @@ public:
         }
         dest.append(cached_datetime_.begin(), cached_datetime_.end());
         // append milliseconds
-        auto millis = fmt_helper::time_fraction<milliseconds>(msg.time);
-        fmt_helper::pad3(static_cast<uint32_t>(millis.count()), dest);
+        const auto millis{ fmt_helper::time_fraction<milliseconds>(msg.time) };
+        fmt_helper::pad3(static_cast<std::uint32_t>(millis.count()), dest);
         dest.push_back(']');
         dest.push_back(' ');
 
         // append aligned logger name if exists
-        if (!msg.logger_name.empty()) {
+        if (!msg.logger_name.empty())
+        {
             dest.push_back('[');
             fmt_helper::append_string_view(msg.logger_name, dest);
             dest.push_back(']');
@@ -823,14 +1032,15 @@ public:
         }
 
         // wrap the level name inside the [..] with color
-        msg.color_range_start = dest.size() + 1;  // +1 to start coloring after the '[';
-        fmt_helper::append_string_view(padded_levels.at(static_cast<size_t>(msg.log_level)), dest);
-        msg.color_range_end = dest.size() - 2;  // -2 to end coloring before the "] "
+        msg.color_range_start = dest.size() + 1U;  // +1 to start coloring after the '[';
+        fmt_helper::append_string_view(padded_levels.at(static_cast<std::size_t>(msg.log_level)), dest);
+        msg.color_range_end = dest.size() - 2U;  // -2 to end coloring before the "] "
 
         // add source location if present
-        if (!msg.source.empty()) {
+        if (!msg.source.empty())
+        {
             dest.push_back('[');
-            const char *filename = msg.source.short_filename;
+            const char* const filename{ msg.source.short_filename };
             fmt_helper::append_string_view(filename, dest);
             dest.push_back(':');
             fmt_helper::append_int(msg.source.line, dest);
@@ -841,7 +1051,7 @@ public:
     }
 
 private:
-    std::chrono::seconds cache_timestamp_{0};
+    std::chrono::seconds cache_timestamp_{ 0 };
     memory_buf_t cached_datetime_;
 };
 }  // namespace details
@@ -850,33 +1060,37 @@ pattern_formatter::pattern_formatter(std::string pattern,
                                      pattern_time_type time_type,
                                      std::string eol,
                                      custom_flags custom_user_flags)
-    : pattern_{std::move(pattern)},
-      eol_{std::move(eol)},
-      pattern_time_type_{time_type},
-      need_localtime_{false},
+    : pattern_{ std::move(pattern) },
+      eol_{ std::move(eol) },
+      pattern_time_type_{ time_type },
+      need_localtime_{ false },
       cached_tm_{},
       last_log_secs_{},
-      custom_handlers_{std::move(custom_user_flags)} {
+      custom_handlers_{ std::move(custom_user_flags) }
+{
     compile_pattern_(pattern_);
 }
 
 // use by default full formatter for if pattern is not given
 pattern_formatter::pattern_formatter(pattern_time_type time_type, std::string eol)
-    : pattern_{"%+"},
-      eol_{std::move(eol)},
-      pattern_time_type_{time_type},
-      need_localtime_{true},
+    : pattern_{ "%+" },
+      eol_{ std::move(eol) },
+      pattern_time_type_{ time_type },
+      need_localtime_{ true },
       cached_tm_{},
-      last_log_secs_{} {
+      last_log_secs_{}
+{
     formatters_.push_back(std::make_unique<details::default_format_formatter>(details::padding_info{}));
 }
 
-std::unique_ptr<formatter> pattern_formatter::clone() const {
+std::unique_ptr<formatter> pattern_formatter::clone() const
+{
     custom_flags cloned_custom_formatters;
-    for (const auto &it : custom_handlers_) {
+    for (const auto& it : custom_handlers_)
+    {
         cloned_custom_formatters[it.first] = it.second->clone();
     }
-    auto cloned = std::make_unique<pattern_formatter>(pattern_, pattern_time_type_, eol_, std::move(cloned_custom_formatters));
+    auto cloned{ std::make_unique<pattern_formatter>(pattern_, pattern_time_type_, eol_, std::move(cloned_custom_formatters)) };
     cloned->need_localtime(need_localtime_);
 #if defined(__GNUC__) && __GNUC__ < 5
     return std::move(cloned);
@@ -885,50 +1099,63 @@ std::unique_ptr<formatter> pattern_formatter::clone() const {
 #endif
 }
 
-void pattern_formatter::format(const details::log_msg &msg, memory_buf_t &dest) {
-    if (need_localtime_) {
-        const auto secs = std::chrono::duration_cast<std::chrono::seconds>(msg.time.time_since_epoch());
-        if (secs != last_log_secs_) {
+void pattern_formatter::format(const details::log_msg& msg, memory_buf_t& dest)
+{
+    if (need_localtime_)
+    {
+        const auto secs{ std::chrono::duration_cast<std::chrono::seconds>(msg.time.time_since_epoch()) };
+        if (secs != last_log_secs_)
+        {
             cached_tm_ = get_time_(msg);
             last_log_secs_ = secs;
         }
     }
 
-    for (auto &f : formatters_) {
+    for (auto& f : formatters_)
+    {
         f->format(msg, cached_tm_, dest);
     }
     // write eol
     details::fmt_helper::append_string_view(eol_, dest);
 }
 
-void pattern_formatter::set_pattern(std::string pattern) {
+void pattern_formatter::set_pattern(std::string pattern)
+{
     pattern_ = std::move(pattern);
     need_localtime_ = false;
     compile_pattern_(pattern_);
 }
 
-void pattern_formatter::need_localtime(bool need) { need_localtime_ = need; }
+void pattern_formatter::need_localtime(const bool need)
+{
+    need_localtime_ = need;
+}
 
-std::tm pattern_formatter::get_time_(const details::log_msg &msg) const {
-    if (pattern_time_type_ == pattern_time_type::local) {
+std::tm pattern_formatter::get_time_(const details::log_msg& msg) const
+{
+    if (pattern_time_type_ == pattern_time_type::local)
+    {
         return details::os::localtime(log_clock::to_time_t(msg.time));
     }
     return details::os::gmtime(log_clock::to_time_t(msg.time));
 }
 
 template <typename Padder>
-void pattern_formatter::handle_flag_(char flag, details::padding_info padding) {
+void pattern_formatter::handle_flag_(const char flag, details::padding_info padding)
+{
     // process custom flags
-    auto it = custom_handlers_.find(flag);
-    if (it != custom_handlers_.end()) {
-        auto custom_handler = it->second->clone();
+    const auto it{ custom_handlers_.find(flag) };
+    if (it != custom_handlers_.end())
+    {
+        auto custom_handler{ it->second->clone() };
         custom_handler->set_padding_info(padding);
         formatters_.push_back(std::move(custom_handler));
         return;
     }
 
     // process built-in flags
-    switch (flag) {
+    switch (flag)
+    {
         case ('+'):  // default formatter
             formatters_.push_back(std::make_unique<details::default_format_formatter>(padding));
             need_localtime_ = true;
@@ -1064,8 +1291,7 @@ void pattern_formatter::handle_flag_(char flag, details::padding_info padding) {
             break;
 
         case ('z'):  // timezone
-            formatters_.push_back(
-                std::make_unique<details::z_formatter<Padder>>(padding, pattern_time_type_));
+            formatters_.push_back(std::make_unique<details::z_formatter<Padder>>(padding, pattern_time_type_));
             need_localtime_ = true;
             break;
 
@@ -1122,9 +1348,10 @@ void pattern_formatter::handle_flag_(char flag, details::padding_info padding) {
             break;
 
         default:  // Unknown flag appears as is
-            auto unknown_flag = std::make_unique<details::aggregate_formatter>();
+            auto unknown_flag{ std::make_unique<details::aggregate_formatter>() };
 
-            if (!padding.truncate_) {
+            if (!padding.truncate_)
+            {
                 unknown_flag->add_ch('%');
                 unknown_flag->add_ch(flag);
                 formatters_.push_back((std::move(unknown_flag)));
@@ -1132,7 +1359,8 @@ void pattern_formatter::handle_flag_(char flag, details::padding_info padding) {
             // fix issue #1617 (prev char was '!' and should have been treated as funcname flag
             // instead of truncating flag) spdlog::set_pattern("[%10!] %v") => "[      main] some
             // message" spdlog::set_pattern("[%3!!] %v") => "[mai] some message"
-            else {
+            else
+            {
                 padding.truncate_ = false;
                 formatters_.push_back(std::make_unique<details::source_funcname_formatter<Padder>>(padding));
                 unknown_flag->add_ch(flag);
@@ -1146,16 +1374,20 @@ void pattern_formatter::handle_flag_(char flag, details::padding_info padding) {
 // Extract given pad spec (e.g. %8X, %=8X, %-8!X, %8!X, %=8!X, %-8!X, %+8!X)
 // Advance the given it pass the end of the padding spec found (if any)
 // Return padding.
-details::padding_info pattern_formatter::handle_padspec_(std::string::const_iterator &it, std::string::const_iterator end) {
+[[nodiscard]] details::padding_info pattern_formatter::handle_padspec_(std::string::const_iterator& it,
+                                                                       const std::string::const_iterator end)
+{
     using details::padding_info;
     using details::scoped_padder;
-    constexpr size_t max_width = 64;
-    if (it == end) {
+    constexpr std::size_t max_width{ 64U };
+    if (it == end)
+    {
         return padding_info{};
     }
     // left aligned by default
-    auto side = padding_info::pad_side::left;
-    switch (*it) {
+    auto side{ padding_info::pad_side::left };
+    switch (*it)
+    {
         case '-':
             side = padding_info::pad_side::right;
             ++it;
@@ -1168,50 +1400,64 @@ details::padding_info pattern_formatter::handle_padspec_(std::string::const_iter
             break;
     }
 
-    if (it == end || (std::isdigit(static_cast<unsigned char>(*it)) == 0)) {
+    if ((it == end) || (std::isdigit(static_cast<unsigned char>(*it)) == 0))
+    {
         return padding_info{};  // no padding if no digit found here
     }
 
-    auto width = static_cast<size_t>(*it) - '0';
-    for (++it; it != end && (std::isdigit(static_cast<unsigned char>(*it)) != 0); ++it) {
-        const auto digit = static_cast<size_t>(*it) - '0';
+    auto width{ static_cast<std::size_t>(*it) - '0' };
+    for (++it; (it != end) && (std::isdigit(static_cast<unsigned char>(*it)) != 0); ++it)
+    {
+        const auto digit{ static_cast<std::size_t>(*it) - '0' };
         width = width * 10 + digit;
     }
 
     // search for the optional truncate marker '!'
-    bool truncate = false;
-    if (it != end && *it == '!') {
+    bool truncate{ false };
+    if ((it != end) && (*it == '!'))
+    {
         truncate = true;
         ++it;
     }
-    return padding_info{std::min<size_t>(width, max_width), side, truncate};
+    return padding_info{ std::min<std::size_t>(width, max_width), side, truncate };
 }
 
-void pattern_formatter::compile_pattern_(const std::string &pattern) {
-    auto end = pattern.end();
+void pattern_formatter::compile_pattern_(const std::string& pattern)
+{
+    const auto end{ pattern.end() };
     std::unique_ptr<details::aggregate_formatter> user_chars;
     formatters_.clear();
-    for (auto it = pattern.begin(); it != end; ++it) {
-        if (*it == '%') {
+    for (auto it{ pattern.begin() }; it != end; ++it)
+    {
+        if (*it == '%')
+        {
             if (user_chars)  // append user chars found so far
             {
                 formatters_.push_back(std::move(user_chars));
             }
 
-            auto padding = handle_padspec_(++it, end);
+            const auto padding{ handle_padspec_(++it, end) };
 
-            if (it != end) {
-                if (padding.enabled()) {
+            if (it != end)
+            {
+                if (padding.enabled())
+                {
                     handle_flag_<details::scoped_padder>(*it, padding);
-                } else {
+                }
+                else
+                {
                     handle_flag_<details::null_scoped_padder>(*it, padding);
                 }
-            } else {
+            }
+            else
+            {
                 break;
             }
-        } else  // chars not following the % sign should be displayed as is
+        }
+        else  // chars not following the % sign should be displayed as is
         {
-            if (!user_chars) {
+            if (!user_chars)
+            {
                 user_chars = std::make_unique<details::aggregate_formatter>();
             }
             user_chars->add_ch(*it);

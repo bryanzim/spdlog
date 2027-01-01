@@ -3,14 +3,15 @@
 
 #pragma once
 
-#include "./namespace.h"
+#include "namespace.h"
 
 SPDLOG_NAMESPACE_BEGIN
 class logger;
 class formatter;
 enum class level;
 
-namespace sinks {
+namespace sinks
+{
 class sink;
 }
 

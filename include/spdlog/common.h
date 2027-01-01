@@ -3,9 +3,16 @@
 
 #pragma once
 
+#include "namespace.h"
+#include "source_loc.h"
+
+#include <fmt/base.h>
+#include <fmt/xchar.h>
+
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <functional>
@@ -14,22 +21,17 @@
 #include <string>
 #include <string_view>
 
-#include "./namespace.h"
-#include "./source_loc.h"
-#include "fmt/base.h"
-#include "fmt/xchar.h"
-
 // Define SPDLOG_API according to current build settings
 #ifndef SPDLOG_SHARED_LIB
     #define SPDLOG_API
 #elif defined(_WIN32)
     #ifdef spdlog_EXPORTS
-        #define SPDLOG_API __declspec(dllexport) // Export symbols when building the library
+        #define SPDLOG_API __declspec(dllexport)  // Export symbols when building the library
     #else
-        #define SPDLOG_API __declspec(dllimport) // Import symbols when using the library
+        #define SPDLOG_API __declspec(dllimport)  // Import symbols when using the library
     #endif
 #elif (defined(__GNUC__) || defined(__clang__))
-    #define SPDLOG_API __attribute__((visibility("default"))) // Export symbols for shared libraries
+    #define SPDLOG_API __attribute__((visibility("default")))  // Export symbols for shared libraries
 #else
     #define SPDLOG_API
 #endif
@@ -39,21 +41,22 @@
 #define SPDLOG_FMT_STRING(format_string) FMT_STRING(format_string)
 
 #ifndef SPDLOG_FUNCTION
-    #define SPDLOG_FUNCTION static_cast<const char *>(__FUNCTION__)
+    #define SPDLOG_FUNCTION static_cast<const char*>(__FUNCTION__)
 #endif
 
 SPDLOG_NAMESPACE_BEGIN
 
 class formatter;
 
-namespace sinks {
+namespace sinks
+{
 class sink;
 }
 
 using log_clock = std::chrono::system_clock;
 using sink_ptr = std::shared_ptr<sinks::sink>;
 using sinks_init_list = std::initializer_list<sink_ptr>;
-using err_handler = std::function<void(const std::string &err_msg)>;
+using err_handler = std::function<void(const std::string& err_msg)>;
 using string_view_t = std::basic_string_view<char>;
 using wstring_view_t = std::basic_string_view<wchar_t>;
 
@@ -77,7 +80,8 @@ using format_string_t = fmt::format_string<Args...>;
 #endif
 
 // Log level enum
-enum class level : std::uint8_t {
+enum class level : std::uint8_t
+{
     trace = SPDLOG_LEVEL_TRACE,
     debug = SPDLOG_LEVEL_DEBUG,
     info = SPDLOG_LEVEL_INFO,
@@ -90,33 +94,44 @@ enum class level : std::uint8_t {
 
 using atomic_level_t = std::atomic<level>;
 
-[[nodiscard]] constexpr size_t level_to_number(level lvl) noexcept { return static_cast<size_t>(lvl); }
+[[nodiscard]] constexpr std::size_t level_to_number(const level lvl) noexcept
+{
+    return static_cast<std::size_t>(lvl);
+}
 
-constexpr auto levels_count = level_to_number(level::n_levels);
-constexpr std::array<std::string_view, levels_count> level_string_views{"trace", "debug",    "info", "warning",
-                                                                        "error", "critical", "off"};
-constexpr std::array<std::string_view, levels_count> short_level_names{"T", "D", "I", "W", "E", "C", "O"};
+constexpr auto levels_count{ level_to_number(level::n_levels) };
+constexpr std::array<std::string_view, levels_count> level_string_views{ "trace", "debug",    "info", "warning",
+                                                                         "error", "critical", "off" };
+constexpr std::array<std::string_view, levels_count> short_level_names{ "T", "D", "I", "W", "E", "C", "O" };
 
-[[nodiscard]] constexpr std::string_view to_string_view(level lvl) noexcept {
+[[nodiscard]] constexpr std::string_view to_string_view(const level lvl) noexcept
+{
     return level_string_views.at(level_to_number(lvl));
 }
 
-[[nodiscard]] constexpr std::string_view to_short_string_view(level lvl) noexcept {
+[[nodiscard]] constexpr std::string_view to_short_string_view(const level lvl) noexcept
+{
     return short_level_names.at(level_to_number(lvl));
 }
 
-[[nodiscard]] SPDLOG_API level level_from_str(const std::string &name) noexcept;
+[[nodiscard]] SPDLOG_API level level_from_str(const std::string& name) noexcept;
 
 //
 // Color mode used by sinks with color support.
 //
-enum class color_mode { always, automatic, never };
+enum class color_mode
+{
+    always,
+    automatic,
+    never
+};
 
 //
 // Pattern time - specific time getting to use for pattern_formatter.
 // local time by default
 //
-enum class pattern_time_type {
+enum class pattern_time_type
+{
     local,  // log localtime
     utc     // log utc
 };
@@ -124,19 +139,20 @@ enum class pattern_time_type {
 //
 // Log exception
 //
-class SPDLOG_API spdlog_ex : public std::exception {
+class SPDLOG_API spdlog_ex : public std::exception
+{
 public:
     explicit spdlog_ex(std::string msg);
 
-    spdlog_ex(const std::string &msg, int last_errno);
+    spdlog_ex(const std::string& msg, const int last_errno);
 
-    [[nodiscard]] const char *what() const noexcept override;
+    [[nodiscard]] const char* what() const noexcept override;
 
 private:
     std::string msg_;
 };
 
-[[noreturn]] SPDLOG_API void throw_spdlog_ex(const std::string &msg, int last_errno);
+[[noreturn]] SPDLOG_API void throw_spdlog_ex(const std::string& msg, const int last_errno);
 [[noreturn]] SPDLOG_API void throw_spdlog_ex(std::string msg);
 
 SPDLOG_NAMESPACE_END

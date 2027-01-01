@@ -3,46 +3,62 @@
 
 #pragma once
 
+#include "common.h"
+#include "details/log_msg.h"
+#include "details/os.h"
+#include "formatter.h"
+
 #include <chrono>
+#include <cstddef>
 #include <ctime>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
-#include "./common.h"
-#include "./details/log_msg.h"
-#include "./details/os.h"
-#include "./formatter.h"
-
 SPDLOG_NAMESPACE_BEGIN
-namespace details {
+namespace details
+{
 
 // padding information.
-struct padding_info {
-    enum class pad_side { left, right, center };
+struct padding_info
+{
+    enum class pad_side
+    {
+        left,
+        right,
+        center
+    };
 
-    padding_info() = default;
-    padding_info(size_t width, padding_info::pad_side side, bool truncate)
+    explicit padding_info() = default;
+    padding_info(const std::size_t width, const padding_info::pad_side side, const bool truncate)
         : width_(width),
           side_(side),
           truncate_(truncate),
-          enabled_(true) {}
+          enabled_(true)
+    {
+    }
 
-    bool enabled() const { return enabled_; }
-    size_t width_ = 0;
-    pad_side side_ = pad_side::left;
-    bool truncate_ = false;
-    bool enabled_ = false;
+    [[nodiscard]] constexpr bool enabled() const noexcept
+    {
+        return enabled_;
+    }
+    std::size_t width_{ 0U };
+    pad_side side_{ pad_side::left };
+    bool truncate_{ false };
+    bool enabled_{ false };
 };
 
-class SPDLOG_API flag_formatter {
+class SPDLOG_API flag_formatter
+{
 public:
-    explicit flag_formatter(padding_info padinfo)
-        : padinfo_(padinfo) {}
-    flag_formatter() = default;
+    explicit flag_formatter(const padding_info padinfo)
+        : padinfo_(padinfo)
+    {
+    }
+    explicit flag_formatter() = default;
     virtual ~flag_formatter() = default;
-    virtual void format(const details::log_msg &msg, const std::tm &tm_time, memory_buf_t &dest) = 0;
+    virtual void format(const details::log_msg& msg, const std::tm& tm_time, memory_buf_t& dest) = 0;
 
 protected:
     padding_info padinfo_;
@@ -50,14 +66,19 @@ protected:
 
 }  // namespace details
 
-class SPDLOG_API custom_flag_formatter : public details::flag_formatter {
+class SPDLOG_API custom_flag_formatter : public details::flag_formatter
+{
 public:
-    virtual std::unique_ptr<custom_flag_formatter> clone() const = 0;
+    [[nodiscard]] virtual std::unique_ptr<custom_flag_formatter> clone() const = 0;
 
-    void set_padding_info(const details::padding_info &padding) { flag_formatter::padinfo_ = padding; }
+    void set_padding_info(const details::padding_info& padding)
+    {
+        flag_formatter::padinfo_ = padding;
+    }
 };
 
-class SPDLOG_API pattern_formatter final : public formatter {
+class SPDLOG_API pattern_formatter final : public formatter
+{
 public:
     using custom_flags = std::unordered_map<char, std::unique_ptr<custom_flag_formatter>>;
 
@@ -70,19 +91,20 @@ public:
     explicit pattern_formatter(pattern_time_type time_type = pattern_time_type::local,
                                std::string eol = details::os::default_eol);
 
-    pattern_formatter(const pattern_formatter &other) = delete;
-    pattern_formatter &operator=(const pattern_formatter &other) = delete;
+    pattern_formatter(const pattern_formatter& other) = delete;
+    pattern_formatter& operator=(const pattern_formatter& other) = delete;
 
-    std::unique_ptr<formatter> clone() const override;
-    void format(const details::log_msg &msg, memory_buf_t &dest) override;
+    [[nodiscard]] std::unique_ptr<formatter> clone() const override;
+    void format(const details::log_msg& msg, memory_buf_t& dest) override;
 
     template <typename T, typename... Args>
-    pattern_formatter &add_flag(char flag, Args &&...args) {
+    pattern_formatter& add_flag(const char flag, Args&&... args)
+    {
         custom_handlers_[flag] = std::make_unique<T>(std::forward<Args>(args)...);
         return *this;
     }
     void set_pattern(std::string pattern);
-    void need_localtime(bool need = true);
+    void need_localtime(const bool need = true);
 
 private:
     std::string pattern_;
@@ -94,15 +116,16 @@ private:
     std::vector<std::unique_ptr<details::flag_formatter>> formatters_;
     custom_flags custom_handlers_;
 
-    std::tm get_time_(const details::log_msg &msg) const;
+    [[nodiscard]] std::tm get_time_(const details::log_msg& msg) const;
     template <typename Padder>
-    void handle_flag_(char flag, details::padding_info padding);
+    void handle_flag_(const char flag, details::padding_info padding);
 
     // Extract given pad spec (e.g. %8X)
     // Advance the given it pass the end of the padding spec found (if any)
     // Return padding.
-    static details::padding_info handle_padspec_(std::string::const_iterator &it, std::string::const_iterator end);
+    [[nodiscard]] static details::padding_info handle_padspec_(std::string::const_iterator& it,
+                                                               const std::string::const_iterator end);
 
-    void compile_pattern_(const std::string &pattern);
+    void compile_pattern_(const std::string& pattern);
 };
 SPDLOG_NAMESPACE_END

@@ -4,13 +4,14 @@
 #pragma once
 
 #ifdef _WIN32
-    #include "./wincolor_sink.h"
+    #include "wincolor_sink.h"
 #else
-    #include "./ansicolor_sink.h"
+    #include "ansicolor_sink.h"
 #endif
 
 SPDLOG_NAMESPACE_BEGIN
-namespace sinks {
+namespace sinks
+{
 #ifdef _WIN32
 using stdout_color_sink_mt = wincolor_stdout_sink_mt;
 using stdout_color_sink_st = wincolor_stdout_sink_st;

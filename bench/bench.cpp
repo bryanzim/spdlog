@@ -6,14 +6,6 @@
 //
 // bench.cpp : spdlog benchmarks
 //
-#include <fmt/format.h>
-
-#include <atomic>
-#include <cstdlib>  // EXIT_FAILURE
-#include <memory>
-#include <string>
-#include <thread>
-
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/daily_file_sink.h"
 #include "spdlog/sinks/null_sink.h"
@@ -21,129 +13,155 @@
 #include "spdlog/spdlog.h"
 #include "utils.h"
 
-void bench(int howmany, std::shared_ptr<spdlog::logger> log);
-void bench_mt(int howmany, std::shared_ptr<spdlog::logger> log, size_t thread_count);
+#include <fmt/format.h>
+
+#include <atomic>
+#include <cstddef>
+#include <cstdlib>  // EXIT_FAILURE
+#include <memory>
+#include <string>
+#include <thread>
+
+void bench(const int howmany, std::shared_ptr<spdlog::logger> log);
+void bench_mt(const int howmany, std::shared_ptr<spdlog::logger> log, const std::size_t thread_count);
 
 // void bench_default_api(int howmany, std::shared_ptr<spdlog::logger> log);
 // void bench_c_string(int howmany, std::shared_ptr<spdlog::logger> log);
 
-static const size_t file_size = 30 * 1024 * 1024;
-static const size_t rotating_files = 5;
-static const int max_threads = 1000;
+static const std::size_t file_size{ 30U * 1024U * 1024U };
+static const std::size_t rotating_files{ 5U };
+static const int max_threads{ 1000 };
 
 using namespace spdlog::sinks;
-void bench_threaded_logging(size_t threads, int iters) {
+void bench_threaded_logging(const std::size_t threads, const int iters)
+{
     spdlog::info("**************************************************************");
     spdlog::info(
         spdlog::fmt_lib::format(std::locale("en_US.UTF-8"), "Multi threaded: {:L} threads, {:L} messages", threads, iters));
     spdlog::info("**************************************************************");
 
-    auto basic_mt = spdlog::create<basic_file_sink_mt>("basic_mt", "logs/basic_mt.log", true);
+    auto basic_mt{ spdlog::create<basic_file_sink_mt>("basic_mt", "logs/basic_mt.log", true) };
     bench_mt(iters, std::move(basic_mt), threads);
 
     spdlog::info("");
-    auto rotating_mt = spdlog::create<rotating_file_sink_mt>("rotating_mt", "logs/rotating_mt.log", file_size, rotating_files);
+    auto rotating_mt{ spdlog::create<rotating_file_sink_mt>("rotating_mt", "logs/rotating_mt.log", file_size, rotating_files) };
     bench_mt(iters, std::move(rotating_mt), threads);
 
     spdlog::info("");
-    auto daily_mt = spdlog::create<daily_file_sink_mt>("daily_mt", "logs/daily_mt.log", 0, 1);
+    auto daily_mt{ spdlog::create<daily_file_sink_mt>("daily_mt", "logs/daily_mt.log", 0, 1) };
     bench_mt(iters, std::move(daily_mt), threads);
 
     spdlog::info("");
-    auto empty_logger = std::make_shared<spdlog::logger>("level-off");
+    auto empty_logger{ std::make_shared<spdlog::logger>("level-off") };
     empty_logger->set_level(spdlog::level::off);
     bench(iters, empty_logger);
 }
 
-void bench_single_threaded(int iters) {
+void bench_single_threaded(const int iters)
+{
     spdlog::info("**************************************************************");
     spdlog::info(spdlog::fmt_lib::format(std::locale("en_US.UTF-8"), "Single threaded: {} messages", iters));
     spdlog::info("**************************************************************");
 
-    auto basic_st = spdlog::create<basic_file_sink_st>("basic_st", "logs/basic_st.log", true);
+    auto basic_st{ spdlog::create<basic_file_sink_st>("basic_st", "logs/basic_st.log", true) };
     bench(iters, std::move(basic_st));
 
     spdlog::info("");
-    auto rotating_st = spdlog::create<rotating_file_sink_st>("rotating_st", "logs/rotating_st.log", file_size, rotating_files);
+    auto rotating_st{ spdlog::create<rotating_file_sink_st>("rotating_st", "logs/rotating_st.log", file_size, rotating_files) };
     bench(iters, std::move(rotating_st));
 
     spdlog::info("");
-    auto daily_st = spdlog::create<daily_file_sink_st>("daily_st", "logs/daily_st.log", 0, 1);
+    auto daily_st{ spdlog::create<daily_file_sink_st>("daily_st", "logs/daily_st.log", 0, 1) };
     bench(iters, std::move(daily_st));
 
     spdlog::info("");
-    auto empty_logger = std::make_shared<spdlog::logger>("level-off");
+    auto empty_logger{ std::make_shared<spdlog::logger>("level-off") };
     empty_logger->set_level(spdlog::level::off);
     bench(iters, empty_logger);
 }
 
-int main(int argc, char *argv[]) {
+int main(int argc, char* argv[])
+{
     spdlog::global_logger()->set_pattern("[%^%l%$] %v");
-    int iters = 250000;
-    size_t threads = 4;
-    try {
-        if (argc > 1) {
+    int iters{ 250000 };
+    std::size_t threads{ 4U };
+    try
+    {
+        if (argc > 1)
+        {
             iters = std::stoi(argv[1]);
         }
-        if (argc > 2) {
+        if (argc > 2)
+        {
             threads = std::stoul(argv[2]);
         }
 
-        if (threads > max_threads) {
+        if (threads > max_threads)
+        {
             throw std::runtime_error(spdlog::fmt_lib::format("Number of threads exceeds maximum({})", max_threads));
         }
 
         bench_single_threaded(iters);
         bench_threaded_logging(1, iters);
         bench_threaded_logging(threads, iters);
-    } catch (std::exception &ex) {
+    }
+    catch (const std::exception& ex)
+    {
         spdlog::error(ex.what());
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;
 }
 
-void bench(int howmany, std::shared_ptr<spdlog::logger> log) {
+void bench(const int howmany, std::shared_ptr<spdlog::logger> log)
+{
     using std::chrono::duration;
     using std::chrono::duration_cast;
     using std::chrono::high_resolution_clock;
 
-    auto start = high_resolution_clock::now();
-    for (auto i = 0; i < howmany; ++i) {
+    auto start{ high_resolution_clock::now() };
+    for (auto i{ 0 }; i < howmany; ++i)
+    {
         log->info("Hello logger: msg number {}", i);
     }
 
-    auto delta = high_resolution_clock::now() - start;
-    auto delta_d = duration_cast<duration<double>>(delta).count();
+    auto delta{ high_resolution_clock::now() - start };
+    auto delta_d{ duration_cast<duration<double>>(delta).count() };
 
     spdlog::info(spdlog::fmt_lib::format(std::locale("en_US.UTF-8"), "{:<30} Elapsed: {:0.2f} secs {:>16L}/sec", log->name(),
-                                         delta_d, static_cast<size_t>(howmany / delta_d)));
+                                         delta_d, static_cast<std::size_t>(howmany / delta_d)));
 }
 
-void bench_mt(int howmany, std::shared_ptr<spdlog::logger> log, size_t thread_count) {
+void bench_mt(const int howmany, std::shared_ptr<spdlog::logger> log, const std::size_t thread_count)
+{
     using std::chrono::duration;
     using std::chrono::duration_cast;
     using std::chrono::high_resolution_clock;
 
     std::vector<std::thread> threads;
     threads.reserve(thread_count);
-    auto start = high_resolution_clock::now();
-    for (size_t t = 0; t < thread_count; ++t) {
-        threads.emplace_back([&]() {
-            for (int j = 0; j < howmany / static_cast<int>(thread_count); j++) {
-                log->info("Hello logger: msg number {}", j);
-            }
-        });
+    auto start{ high_resolution_clock::now() };
+    for (std::size_t t{ 0U }; t < thread_count; ++t)
+    {
+        threads.emplace_back(
+            [&]()
+            {
+                for (int j{ 0 }; j < howmany / static_cast<int>(thread_count); ++j)
+                {
+                    log->info("Hello logger: msg number {}", j);
+                }
+            });
     }
 
-    for (auto &t : threads) {
+    for (auto& t : threads)
+    {
         t.join();
     }
 
-    auto delta = high_resolution_clock::now() - start;
-    auto delta_d = duration_cast<duration<double>>(delta).count();
+    auto delta{ high_resolution_clock::now() - start };
+    auto delta_d{ duration_cast<duration<double>>(delta).count() };
     spdlog::info(spdlog::fmt_lib::format(std::locale("en_US.UTF-8"), "{:<30} Elapsed: {:0.2f} secs {:>16L}/sec", log->name(),
-                                         delta_d, static_cast<size_t>(howmany / delta_d)));
+                                         delta_d, static_cast<std::size_t>(howmany / delta_d)));
 }
 
 /*
@@ -156,7 +174,7 @@ void bench_default_api(int howmany, std::shared_ptr<spdlog::logger> log)
     auto orig_default = spdlog::global_logger();
     spdlog::set_global_logger(log);
     auto start = high_resolution_clock::now();
-    for (auto i = 0; i < howmany; ++i)
+    for (auto i{ 0 }; i < howmany; ++i)
     {
         spdlog::info("Hello logger: msg number {}", i);
     }
@@ -185,7 +203,7 @@ odio. Maecenas malesuada quam ex, posuere congue nibh turpis duis.";
     auto orig_default = spdlog::global_logger();
     spdlog::set_global_logger(log);
     auto start = high_resolution_clock::now();
-    for (auto i = 0; i < howmany; ++i)
+    for (auto i{ 0 }; i < howmany; ++i)
     {
         spdlog::log(spdlog::level::info, msg);
     }

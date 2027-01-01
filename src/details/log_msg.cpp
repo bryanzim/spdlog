@@ -6,10 +6,11 @@
 #include "spdlog/details/os.h"
 
 SPDLOG_NAMESPACE_BEGIN
-namespace details {
+namespace details
+{
 
 log_msg::log_msg(const log_clock::time_point log_time,
-                 const source_loc &loc,
+                 const source_loc& loc,
                  const string_view_t logger_name,
                  const level lvl,
                  const string_view_t msg)
@@ -17,19 +18,24 @@ log_msg::log_msg(const log_clock::time_point log_time,
       log_level(lvl),
       time(log_time),
 #ifdef SPDLOG_NO_THREAD_ID
-      thread_id(0),
+      thread_id(0U),
 #else
       thread_id(os::thread_id()),
 #endif
       source(loc),
-      payload(msg) {
+      payload(msg)
+{
 }
 
-log_msg::log_msg(const source_loc &loc, const string_view_t logger_name, const level lvl, const string_view_t msg)
-    : log_msg(os::now(), loc, logger_name, lvl, msg) {}
+log_msg::log_msg(const source_loc& loc, const string_view_t logger_name, const level lvl, const string_view_t msg)
+    : log_msg(os::now(), loc, logger_name, lvl, msg)
+{
+}
 
 log_msg::log_msg(const string_view_t logger_name, const level lvl, const string_view_t msg)
-    : log_msg(os::now(), source_loc{}, logger_name, lvl, msg) {}
+    : log_msg(os::now(), source_loc{}, logger_name, lvl, msg)
+{
+}
 
 }  // namespace details
 SPDLOG_NAMESPACE_END

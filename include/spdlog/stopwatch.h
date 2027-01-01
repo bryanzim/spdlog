@@ -3,10 +3,11 @@
 
 #pragma once
 
-#include <chrono>
+#include "namespace.h"
 
-#include "./namespace.h"
-#include "fmt/base.h"
+#include <fmt/base.h>
+
+#include <chrono>
 
 // Stopwatch support for spdlog  (using std::chrono::steady_clock).
 // Displays elapsed seconds since construction as double.
@@ -29,33 +30,41 @@
 // spdlog::info("Elapsed {}", duration_cast<milliseconds>(sw.elapsed())); => "Elapsed 5ms"
 
 SPDLOG_NAMESPACE_BEGIN
-class stopwatch {
+class stopwatch
+{
     using clock = std::chrono::steady_clock;
     std::chrono::time_point<clock> start_tp_;
 
 public:
-    stopwatch()
-        : start_tp_{clock::now()} {}
+    explicit stopwatch()
+        : start_tp_{ clock::now() }
+    {
+    }
 
-    [[nodiscard]]
-    std::chrono::duration<double> elapsed() const {
+    [[nodiscard]] std::chrono::duration<double> elapsed() const
+    {
         return std::chrono::duration<double>(clock::now() - start_tp_);
     }
 
-    [[nodiscard]]
-    std::chrono::milliseconds elapsed_ms() const {
+    [[nodiscard]] std::chrono::milliseconds elapsed_ms() const
+    {
         return std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - start_tp_);
     }
 
-    void reset() { start_tp_ = clock::now(); }
+    void reset()
+    {
+        start_tp_ = clock::now();
+    }
 };
 SPDLOG_NAMESPACE_END
 
 // Support for fmt formatting  (e.g. "{:012.9}" or just "{}")
 template <>
-struct fmt::formatter<SPDLOG_NAMESPACE::stopwatch> : formatter<double> {
+struct fmt::formatter<SPDLOG_NAMESPACE::stopwatch> : formatter<double>
+{
     template <typename FormatContext>
-    auto format(const SPDLOG_NAMESPACE::stopwatch &sw, FormatContext &ctx) const -> decltype(ctx.out()) {
+    auto format(const SPDLOG_NAMESPACE::stopwatch& sw, FormatContext& ctx) const -> decltype(ctx.out())
+    {
         return formatter<double>::format(sw.elapsed().count(), ctx);
     }
 };  // namespace fmt

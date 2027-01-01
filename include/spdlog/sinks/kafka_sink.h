@@ -10,77 +10,97 @@
 // https://github.com/confluentinc/librdkafka
 //
 
-#include <mutex>
-
 #include "../common.h"
 #include "../details/log_msg.h"
 #include "../details/null_mutex.h"
-#include "./base_sink.h"
+#include "base_sink.h"
 
-// kafka header
 #include <librdkafka/rdkafkacpp.h>
 
-SPDLOG_NAMESPACE_BEGIN
-namespace sinks {
+#include <cstdint>
+#include <mutex>
 
-struct kafka_sink_config {
+SPDLOG_NAMESPACE_BEGIN
+namespace sinks
+{
+
+struct kafka_sink_config
+{
     std::string server_addr;
     std::string produce_topic;
-    int32_t flush_timeout_ms = 1000;
+    std::int32_t flush_timeout_ms{ 1000 };
 
-    kafka_sink_config(std::string addr, std::string topic, int flush_timeout_ms = 1000)
-        : server_addr{std::move(addr)},
-          produce_topic{std::move(topic)},
-          flush_timeout_ms(flush_timeout_ms) {}
+    kafka_sink_config(std::string addr, std::string topic, const int flush_timeout_ms = 1000)
+        : server_addr{ std::move(addr) },
+          produce_topic{ std::move(topic) },
+          flush_timeout_ms{ flush_timeout_ms }
+    {
+    }
 };
 
 template <typename Mutex>
-class kafka_sink : public base_sink<Mutex> {
+class kafka_sink : public base_sink<Mutex>
+{
 public:
-    kafka_sink(kafka_sink_config config)
-        : config_{std::move(config)} {
-        try {
-            std::string errstr;
+    explicit kafka_sink(kafka_sink_config config)
+        : config_{ std::move(config) }
+    {
+        try
+        {
+            std::string errstr{};
             conf_.reset(RdKafka::Conf::create(RdKafka::Conf::CONF_GLOBAL));
-            RdKafka::Conf::ConfResult confRes = conf_->set("bootstrap.servers", config_.server_addr, errstr);
-            if (confRes != RdKafka::Conf::CONF_OK) {
+            RdKafka::Conf::ConfResult confRes{ conf_->set("bootstrap.servers", config_.server_addr, errstr) };
+            if (confRes != RdKafka::Conf::CONF_OK)
+            {
                 throw_spdlog_ex(fmt_lib::format("conf set bootstrap.servers failed err:{}", errstr));
             }
 
             tconf_.reset(RdKafka::Conf::create(RdKafka::Conf::CONF_TOPIC));
-            if (tconf_ == nullptr) {
+            if (tconf_ == nullptr)
+            {
                 throw_spdlog_ex(fmt_lib::format("create topic config failed"));
             }
 
             producer_.reset(RdKafka::Producer::create(conf_.get(), errstr));
-            if (producer_ == nullptr) {
+            if (producer_ == nullptr)
+            {
                 throw_spdlog_ex(fmt_lib::format("create producer failed err:{}", errstr));
             }
             topic_.reset(RdKafka::Topic::create(producer_.get(), config_.produce_topic, tconf_.get(), errstr));
-            if (topic_ == nullptr) {
+            if (topic_ == nullptr)
+            {
                 throw_spdlog_ex(fmt_lib::format("create topic failed err:{}", errstr));
             }
-        } catch (const std::exception &e) {
+        }
+        catch (const std::exception& e)
+        {
             throw_spdlog_ex(fmt_lib::format("error create kafka instance: {}", e.what()));
         }
     }
 
-    ~kafka_sink() { producer_->flush(config_.flush_timeout_ms); }
-
-protected:
-    void sink_it_(const details::log_msg &msg) override {
-        producer_->produce(topic_.get(), 0, RdKafka::Producer::RK_MSG_COPY, (void *)msg.payload.data(), msg.payload.size(), NULL,
-                           NULL);
+    ~kafka_sink()
+    {
+        producer_->flush(config_.flush_timeout_ms);
     }
 
-    void flush_() override { producer_->flush(config_.flush_timeout_ms); }
+protected:
+    void sink_it_(const details::log_msg& msg) override
+    {
+        producer_->produce(topic_.get(), 0, RdKafka::Producer::RK_MSG_COPY, const_cast<char*>(msg.payload.data()),
+                           msg.payload.size(), nullptr, nullptr);
+    }
+
+    void flush_() override
+    {
+        producer_->flush(config_.flush_timeout_ms);
+    }
 
 private:
     kafka_sink_config config_;
-    std::unique_ptr<RdKafka::Producer> producer_ = nullptr;
-    std::unique_ptr<RdKafka::Conf> conf_ = nullptr;
-    std::unique_ptr<RdKafka::Conf> tconf_ = nullptr;
-    std::unique_ptr<RdKafka::Topic> topic_ = nullptr;
+    std::unique_ptr<RdKafka::Producer> producer_{ nullptr };
+    std::unique_ptr<RdKafka::Conf> conf_{ nullptr };
+    std::unique_ptr<RdKafka::Conf> tconf_{ nullptr };
+    std::unique_ptr<RdKafka::Topic> topic_{ nullptr };
 };
 
 using kafka_sink_mt = kafka_sink<std::mutex>;

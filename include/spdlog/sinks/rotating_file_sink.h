@@ -3,32 +3,35 @@
 
 #pragma once
 
-#include <mutex>
-#include <string>
-
 #include "../details/file_helper.h"
 #include "../details/null_mutex.h"
-#include "./base_sink.h"
+#include "base_sink.h"
+
+#include <cstddef>
+#include <mutex>
+#include <string>
 
 // Rotating file sink based on size
 
 SPDLOG_NAMESPACE_BEGIN
-namespace sinks {
+namespace sinks
+{
 template <typename Mutex>
-class rotating_file_sink final : public base_sink<Mutex> {
+class rotating_file_sink final : public base_sink<Mutex>
+{
 public:
     rotating_file_sink(filename_t base_filename,
-                       std::size_t max_size,
-                       std::size_t max_files,
-                       bool rotate_on_open = false,
-                       const file_event_handlers &event_handlers = {});
+                       const std::size_t max_size,
+                       const std::size_t max_files,
+                       const bool rotate_on_open = false,
+                       const file_event_handlers& event_handlers = {});
 
-    static filename_t calc_filename(const filename_t &filename, std::size_t index);
-    filename_t filename();
+    [[nodiscard]] static filename_t calc_filename(const filename_t& filename, const std::size_t index);
+    [[nodiscard]] filename_t filename();
     void rotate_now();
 
 protected:
-    void sink_it_(const details::log_msg &msg) override;
+    void sink_it_(const details::log_msg& msg) override;
     void flush_() override;
 
 private:
@@ -41,7 +44,7 @@ private:
 
     // delete the target if exists, and rename the src file  to target
     // return true on success, false otherwise.
-    static bool rename_file_(const filename_t &src_filename, const filename_t &target_filename) noexcept;
+    [[nodiscard]] static bool rename_file_(const filename_t& src_filename, const filename_t& target_filename) noexcept;
 
     filename_t base_filename_;
     std::size_t max_size_;
